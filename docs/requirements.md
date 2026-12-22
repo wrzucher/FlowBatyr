@@ -54,7 +54,7 @@ services.AddAiContent<T>(contents)              contents: Func<T, IEnumerable<AI
 IAiJournal
     RecordAsync(AiCall call)
 AiCall
-    Who, Model, Cards, Messages, Attempt, Answer, Usage, Duration, Problem, Decisions
+    Who, Model, Cards, Messages, Options, Attempt, Answer, Usage, Duration, Problem, Decisions
 AiAnswerException
 
 FlowBatyr.Files                                 depends on FlowBatyr.Ai, YamlDotNet
@@ -79,7 +79,7 @@ Limits of the promise
 
 ## P. Plan and run
 
-- **P1.** `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled.
+- **P1.** `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled and every `CasePlan.Require` holds.
 - **P2.** `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody.
 - **P3.** `Flow.RunAsync` treats a recorded `null` as a decision.
 - **P4.** `CasePlan.When` skips a step while its condition does not hold. An absent fact and a `null` value do not satisfy a condition.
@@ -162,7 +162,7 @@ Limits of the promise
 
 ## J. Journal of model calls
 
-- **J1.** A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the raw answer, the usage, and the duration.
+- **J1.** A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the request options with the schema, the raw answer, the usage, and the duration.
 - **J2.** `AiCall.Decisions` lists the facts recorded from an accepted answer. `AiCall.Problem` holds the reason of a rejected one.
 - **J3.** `IAiJournal` receives a failed or canceled call with its problem, and the failure still reaches the caller. Unknown usage is `null`.
 
