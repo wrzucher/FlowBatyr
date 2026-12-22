@@ -130,6 +130,7 @@ Limits of the promise
 - **K5.** `Flow.KeepAsync` takes into account the latest state of every change that arrives while the plan runs.
 - **K6.** `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions.
 - **K7.** Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally.
+- **K8.** `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way.
 
 ## V. Projections
 
