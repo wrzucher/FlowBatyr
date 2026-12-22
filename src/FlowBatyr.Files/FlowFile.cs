@@ -25,7 +25,7 @@ public sealed class FlowFile
     /// <summary>Reads a plan. Pass the floor types named in the file.</summary>
     public static FlowFile Read(string text, params Type[] floors) => new Reader(floors).Read(text);
 
-    internal FlowFile(string text, Type[] floors, Dictionary<string, Role> roles, Definition[] facts, List<Row> rows)
+    internal FlowFile(string text, Type[] floors, Dictionary<string, Role> roles, Definition[] facts, List<List<FileStep>> rows)
     {
         Text = text;
         this.floors = floors;
@@ -33,27 +33,27 @@ public sealed class FlowFile
         this.facts = facts;
         Projections = new Projections { FileCards = Present };
         foreach (var row in rows)
-        {
             Plan.AtOnce(group =>
             {
-                foreach (var fact in row.Decisions)
-                {
-                    var who = fact.By!;
-                    var role = roles[who];
-                    group.Decide(new FactKey<object>(fact.Name), who,
-                        role.How is null ? null : services => Specialist(services, who, role));
-                }
+                foreach (var step in row) AddStep(group, step);
             });
-            foreach (var (fact, code) in row.Conditions)
-            {
-                if (fact.Several)
-                    Plan.When(new FactKey<IEnumerable<string>>(fact.Name), values => values.Contains(code));
-                else
-                    Plan.When(new FactKey<string>(fact.Name), value => value == code);
-            }
-            Plan.Returns(row.Returns);
-        }
     }
+
+    private void AddStep(CasePlan group, FileStep step)
+    {
+        var who = step.Fact.By!;
+        var role = roles[who];
+        group.Decide(new FactKey<object>(step.Fact.Name), who,
+            role.How is null ? null : services => Specialist(services, who, role));
+        foreach (var (fact, code) in step.Conditions)
+            group.When(new FactKey<object>(fact.Name), value => Matches(value, code));
+        if (step.Required is { } required)
+            group.Require(new FactKey<object>(step.Fact.Name), value => Matches(value, required));
+        group.Returns(step.Returns);
+    }
+
+    private static bool Matches(object value, string code) =>
+        value is IEnumerable<string> values ? values.Contains(code) : value is string text && text == code;
 
     /// <summary>Declares the file's facts on a fresh scope and saves its starting values.</summary>
     public async Task OpenAsync(Scope scope)

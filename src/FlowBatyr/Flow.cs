@@ -6,7 +6,7 @@ namespace FlowBatyr;
 /// <summary>Seats specialists for missing or outdated decisions.</summary>
 public sealed class Flow(IServiceProvider services)
 {
-    /// <summary>Runs until the plan settles, waits or spends its returns.</summary>
+    /// <summary>Runs until no more work can proceed. Checks required values before settlement.</summary>
     /// <remarks>The caller must run only one plan at a time on a scope.</remarks>
     public async Task<FlowResult> RunAsync(CasePlan plan, Scope scope, IProgress<FlowStep>? progress = null,
         CancellationToken ct = default)
@@ -77,8 +77,8 @@ public sealed class Flow(IServiceProvider services)
         {
             while (true)
             {
-                var row = await NextAsync();
-                if (row.Count == 0) return new(FlowState.Settled, []);
+                var (row, checks) = await NextAsync();
+                if (row.Count == 0) return await FinishAsync(checks);
 
                 var ready = row.Where(s => !s.Exhausted && !waiting.ContainsKey(s.Step)).ToArray();
                 if (ready.Length == 0)
@@ -90,15 +90,34 @@ public sealed class Flow(IServiceProvider services)
                 var outcomes = await Task.WhenAll(ready.Select(SeatAsync));
                 foreach (var (seat, outcome) in ready.Zip(outcomes))
                 {
-                    if (outcome.State == FlowStepState.Waiting) waiting[seat.Step] = (seat.Previous, outcome.Desk);
+                    if (outcome.Waiting is { } desk) waiting[seat.Step] = (seat.Previous, desk);
                     if (outcome.Id is { } id) spent[seat.Step] = (id, outcome.Returns);
                 }
             }
         }
 
-        private async Task<List<Seat>> NextAsync()
+        private async Task<FlowResult> FinishAsync(List<(CasePlan.Step Step, Fact Decision)> checks)
+        {
+            var rejected = new List<FlowStep>();
+            foreach (var (step, decision) in checks)
+            {
+                if (step.Requirements.All(accept => accept(decision.Value))) continue;
+                var count = await SpentAsync(step, decision);
+                rejected.Add(new FlowStep(step.Key.Name, step.Who, FlowStepState.Decided, count, []));
+            }
+
+            CheckCancellation();
+            return rejected.Count == 0 ? new(FlowState.Settled, []) : new(FlowState.Rejected, rejected);
+        }
+
+        private Task<int> SpentAsync(CasePlan.Step step, Fact decision) =>
+            spent.TryGetValue(step, out var last) && last.Id == decision.Id
+                ? Task.FromResult(last.Count) : history.SpentAsync(step, decision);
+
+        private async Task<(List<Seat> Row, List<(CasePlan.Step, Fact)> Checks)> NextAsync()
         {
             var row = new List<Seat>();
+            var checks = new List<(CasePlan.Step, Fact)>();
             foreach (var step in plan.Steps)
             {
                 CheckCancellation();
@@ -119,21 +138,22 @@ public sealed class Flow(IServiceProvider services)
                 }
 
                 var unseen = await scope.UnseenAsync(decision);
-                if (unseen.Count == 0) continue;
+                if (unseen.Count == 0)
+                {
+                    if (step.Requirements.Count > 0) checks.Add((step, decision));
+                    continue;
+                }
                 var isReturn = !unseen.Any(input => history.Refreshes(step, input));
-                var count = 0;
-                if (isReturn)
-                    count = spent.TryGetValue(step, out var last) && last.Id == decision.Id
-                        ? last.Count : await history.SpentAsync(step, decision);
+                var count = isReturn ? await SpentAsync(step, decision) : 0;
 
                 row.Add(new(step, decision.Id, count, isReturn, unseen.Select(f => f.Name).Distinct().ToArray()));
             }
 
             CheckCancellation();
-            return row;
+            return (row, checks);
         }
 
-        private async Task<(FlowStepState State, Guid? Id, int Returns, Desk Desk)> SeatAsync(Seat seat)
+        private async Task<(Desk? Waiting, Guid? Id, int Returns)> SeatAsync(Seat seat)
         {
             Guid? id = null;
             var desk = scope.Desk(seat.Step.Who);
@@ -170,7 +190,7 @@ public sealed class Flow(IServiceProvider services)
 
             progress?.Report(outcome);
             CheckCancellation();
-            return (outcome.State, id, outcome.Returns, desk);
+            return (outcome.State == FlowStepState.Waiting ? desk : null, id, outcome.Returns);
         }
 
         private void CheckCancellation()

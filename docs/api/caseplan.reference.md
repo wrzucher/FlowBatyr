@@ -119,6 +119,49 @@ Requires a matching non-null value of the named fact.
 - P6. `CasePlan.When` with a `FactKey<T>` reads the named fact. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P5. `CasePlan.When` and `CasePlan.Returns` after `AtOnce` apply to every step of that row, and each step counts its own returns. Several conditions on a step must all hold.
 
+<a id="type-flowbatyr-caseplan-require-cae508c9"></a>
+
+#### Require&lt;T&gt;
+
+Checks the decision named after T when all work is done.
+
+[Source](../../src/FlowBatyr/CasePlan.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| condition | Func&lt;T?, bool&gt; |
+
+**Returns:** CasePlan
+
+**Requirements**
+
+- R10. `CasePlan.Require` names the value a decision must have for the plan to settle. When nothing is left to do and the value is different, `Flow.RunAsync` returns `Rejected` with that step in `FlowResult.StoppedAt`, even if the rejected answer was written or edited outside the plan.
+- R11. A step switched off by `CasePlan.When` is not checked by its `CasePlan.Require`. `ReturnsSpent` and `Waiting` win over `Rejected`.
+
+<a id="type-flowbatyr-caseplan-require-102c563c"></a>
+
+#### Require&lt;T&gt;
+
+Checks a decision in the last row. A null value fails the check.
+
+[Source](../../src/FlowBatyr/CasePlan.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| fact | FactKey&lt;T?&gt; |
+| condition | Func&lt;T?, bool&gt; |
+
+**Returns:** CasePlan
+
+**Requirements**
+
+- R10. `CasePlan.Require` names the value a decision must have for the plan to settle. When nothing is left to do and the value is different, `Flow.RunAsync` returns `Rejected` with that step in `FlowResult.StoppedAt`, even if the rejected answer was written or edited outside the plan.
+- R11. A step switched off by `CasePlan.When` is not checked by its `CasePlan.Require`. `ReturnsSpent` and `Waiting` win over `Rejected`.
+
 <a id="type-flowbatyr-caseplan-returns"></a>
 
 #### Returns

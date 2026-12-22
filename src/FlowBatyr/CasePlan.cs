@@ -11,6 +11,7 @@ public sealed class CasePlan
         internal string Who => who;
         internal Func<IServiceProvider, ISpecialist>? Specialist => specialist;
         internal int Row { get; set; }
+        internal List<Func<object?, bool>> Requirements { get; } = [];
         internal int Limit { get; set; }
         internal List<Func<Scope, Task<bool>>> Conditions { get; } = [];
 
@@ -64,6 +65,18 @@ public sealed class CasePlan
                 await scope.GetAsync(fact) is { Value: { } value } && condition(value));
         }
 
+        return this;
+    }
+
+    /// <summary>Checks the decision named after T when all work is done.</summary>
+    public CasePlan Require<T>(Func<T, bool> condition) => Require(new FactKey<T>(typeof(T).Name), condition);
+
+    /// <summary>Checks a decision in the last row. A null value fails the check.</summary>
+    public CasePlan Require<T>(FactKey<T> fact, Func<T, bool> condition)
+    {
+        var step = LastRow.FirstOrDefault(s => s.Key.Name == fact.Name)
+            ?? throw new InvalidOperationException($"The last row does not decide '{fact.Name}'.");
+        step.Requirements.Add(value => value is T typed && condition(typed));
         return this;
     }
 

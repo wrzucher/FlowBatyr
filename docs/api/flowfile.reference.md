@@ -31,6 +31,8 @@ Reads a plan. Pass the floor types named in the file.
 
 **Requirements**
 
+- F13. Steps of one row in a `FlowFile` can each have their own conditions, so a specialist chooses which of the others gather at once.
+- F14. A `FlowFile` step can name the option its fact must have for the plan to settle.
 - F1. `FlowFile.Read` turns a YAML text into a `CasePlan` that `Flow` runs like a plan written in C#: order, rows, conditions, and returns. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F3. A specialist with an instruction in the file is an AI specialist. One without an instruction is taken from the application's registrations, so code and people take part by name. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F4. A specialist sees a fact of a `FlowFile` only when the file gives them words for it. Words inside a chosen option replace the general ones. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)

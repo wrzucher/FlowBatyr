@@ -30,7 +30,7 @@ Seats specialists for missing or outdated decisions.
 
 #### RunAsync
 
-Runs until the plan settles, waits or spends its returns.
+Runs until no more work can proceed. Checks required values before settlement.
 
 [Source](../../src/FlowBatyr/Flow.cs)
 
@@ -51,6 +51,7 @@ The caller must run only one plan at a time on a scope.
 
 **Requirements**
 
+- S12. `AddAiSpecialist<T>` ignores a field that `T` does not have. A missing required field is an invalid answer.
 - S1. `AddAiSpecialist` with a text fact sends the instruction and the specialist's cards to the model and records the reply as that fact.
 - S2. `AddAiSpecialist<T>` requests an answer by the schema of `T` and records it as the fact `T`. The instruction defaults to the type's `[Description]`.
 - S3. With `[Put]` on properties of `T`, `AddAiSpecialist<T>` records each marked non-null property as its own fact and does not record `T`.
@@ -134,7 +135,7 @@ Lists the steps that stopped the run in plan order.
 
 **Remarks**
 
-A step out of returns shows Decided because its last decision still stands.
+Rejected and exhausted steps show Decided because their last decisions still stand.
 
 #### Data
 
@@ -147,7 +148,7 @@ A step out of returns shows Decided because its last decision still stands.
 
 | Name | Type | Description |
 | --- | --- | --- |
-| Settled | bool | Whether every applicable decision is current. |
+| Settled | bool | Whether every applicable decision is current and meets its requirements. |
 
 <a id="type-flowbatyr-flowstate"></a>
 
@@ -160,6 +161,7 @@ The reason a run ended.
 | Settled = 0 | All applicable decisions are current. |
 | Waiting = 1 | A decision is due later. |
 | ReturnsSpent = 2 | A revision would exceed its allowance. |
+| Rejected = 3 | All work is done but a required decision failed its check. |
 
 <a id="type-flowbatyr-flowstep"></a>
 

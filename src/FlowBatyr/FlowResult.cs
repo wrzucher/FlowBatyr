@@ -8,7 +8,9 @@ public enum FlowState
     /// <summary>A decision is due later.</summary>
     Waiting,
     /// <summary>A revision would exceed its allowance.</summary>
-    ReturnsSpent
+    ReturnsSpent,
+    /// <summary>All work is done but a required decision failed its check.</summary>
+    Rejected
 }
 
 /// <summary>The stage of a specialist's seat.</summary>
@@ -30,9 +32,9 @@ public enum FlowStepState
 public sealed record FlowStep(string Fact, string Who, FlowStepState State, int Returns, IReadOnlyList<string> Because);
 
 /// <summary>Lists the steps that stopped the run in plan order.</summary>
-/// <remarks>A step out of returns shows Decided because its last decision still stands.</remarks>
+/// <remarks>Rejected and exhausted steps show Decided because their last decisions still stand.</remarks>
 public sealed record FlowResult(FlowState State, IReadOnlyList<FlowStep> StoppedAt)
 {
-    /// <summary>Whether every applicable decision is current.</summary>
+    /// <summary>Whether every applicable decision is current and meets its requirements.</summary>
     public bool Settled => State == FlowState.Settled;
 }

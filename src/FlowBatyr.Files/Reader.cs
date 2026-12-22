@@ -10,7 +10,7 @@ internal sealed partial class Reader(Type[] floors)
     private readonly Dictionary<string, Type?> homes = [];
     private readonly Dictionary<string, Role> roles = [];
     private readonly Dictionary<string, Definition> facts = [];
-    private readonly List<Row> rows = [];
+    private readonly List<List<FileStep>> rows = [];
 
     internal FlowFile Read(string text)
     {
@@ -63,6 +63,7 @@ internal sealed partial class Reader(Type[] floors)
 
     private void ReadFact(Entry entry)
     {
+        var before = errors.Count;
         var name = entry.Name;
         var map = Block(entry.Value, name, "By", "From", "Value", "Lives", "Accumulates", "Optional",
             "Several", "Fields", "Seen", "Options", "Options of ");
@@ -98,6 +99,7 @@ internal sealed partial class Reader(Type[] floors)
             fact.Limits[field] = ReadOptions(limits, fields);
         }
         facts[name] = fact;
+        if (errors.Count > before) invalidFacts.Add(name);
     }
 
     private object Initial(YamlNode value, bool several, Dictionary<string, Option> options)

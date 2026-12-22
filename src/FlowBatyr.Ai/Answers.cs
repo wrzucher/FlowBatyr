@@ -36,7 +36,6 @@ internal sealed class StructuredAnswer<T> : IAnswer
         NumberHandling = JsonNumberHandling.Strict,
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
     };
 
@@ -55,6 +54,9 @@ internal sealed class StructuredAnswer<T> : IAnswer
             TreatNullObliviousAsNonNullable = true,
             TransformSchemaNode = (context, node) =>
             {
+                // Ask for the exact shape but tolerate extra fields in a provider's reply.
+                if (node is JsonObject schema && schema.ContainsKey("properties"))
+                    schema["additionalProperties"] = false;
                 if (context.PropertyInfo?.AttributeProvider is not PropertyInfo property) return node;
                 var words = property.GetCustomAttribute<DescriptionAttribute>()
                     ?? (context.PropertyInfo.AssociatedParameter?.AttributeProvider as ParameterInfo)

@@ -292,21 +292,26 @@ public sealed class FileRequirements
               Decision: { By: manager }
               Note: { By: manager, Optional: yes, Seen: { sales: "{value}" } }
             """);
-        var model = new Model("""{"Decision":"revise","Note":"Add tax"}""", """{"Decision":"approve"}""");
+        var model = new Model(
+            """{"Decision":"revise","Ntoe":"Add tax"}""",
+            """{"Decision":"revise","Note":"Add tax"}""",
+            """{"Decision":"approve"}""",
+            """{"Decision":"approve","Note":null,"extra":null}""");
         var journal = new Journal();
         using var services = Services().AddSingleton<IChatClient>(model).AddSingleton<IAiJournal>(journal)
             .BuildServiceProvider();
 
-        // Review two separate offers.
-        foreach (var key in new[] { "first", "second" })
+        // A typo needs correction. The next two approvals omit the note or explicitly use null.
+        foreach (var key in new[] { "first", "second", "third" })
         {
             var turn = services.Open(key);
             await file.OpenAsync(turn);
             await services.Runner().RunAsync(file.Plan, turn, ct: TestContext.Current.CancellationToken);
         }
 
-        // Each offer took one model call. Only the first needed a note.
-        Assert.Equal([2, 1], journal.Select(call => call.Decisions.Count));
+        // A misspelling must not silently discard the correction.
+        Assert.Contains("Note", journal[0].Problem!);
+        Assert.Equal([0, 2, 1, 1], journal.Select(call => call.Decisions.Count));
         Assert.Equal("Add tax", (await services.Open().GetAsync(Sales.Note))!.Value);
         Assert.Null(await services.Open("second").GetAsync(Sales.Note));
     }
@@ -330,6 +335,7 @@ public sealed class FileRequirements
               Kind: { From: buyer, Options: { car: Passenger } }
               Memo: { By: missing, Lives: attic }
               Orphan: {}
+              Unused: { From: supplier }
               Paint: { From: buyer, Seen: { sales: "{Shade}" } }
               Loop: { From: buyer, Seen: { manager: "{sales}", sales: "{manager}" } }
             """;
@@ -347,9 +353,10 @@ public sealed class FileRequirements
         Has(11, "specialist");
         Has(11, "attic");
         Has(12, "source");
-        Has(12, "Nobody sees");
-        Has(13, "Shade");
-        Has(14, "Circular");
+        Assert.DoesNotContain(error.Errors, e => (e.Line == 11 || e.Line == 12) && e.Message.Contains("Nobody"));
+        Has(13, "Nobody sees");
+        Has(14, "Shade");
+        Has(15, "Circular");
         var parallel = Assert.Throws<FlowFileException>(() => FlowFile.Read("""
             Plan: [{ Decide: [Decision, Offer] }]
             Specialists: { reviewer: { How: Check the quote }, sales: {} }

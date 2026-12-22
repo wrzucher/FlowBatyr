@@ -67,13 +67,18 @@ internal sealed class FileAnswer(Definition[] outputs) : IAnswer
     {
         using var document = JsonDocument.Parse(text);
         var root = document.RootElement;
-        CheckObject(root, outputs.Select(f => f.Name), "answer");
+        var extra = CheckObject(root, outputs.Select(f => f.Name), "answer");
         var decisions = new List<Decision>();
         foreach (var fact in outputs)
         {
             if (!root.TryGetProperty(fact.Name, out var value) || value.ValueKind == JsonValueKind.Null)
             {
-                if (fact.Optional) continue;
+                if (fact.Optional)
+                {
+                    if (value.ValueKind == JsonValueKind.Undefined && extra is not null)
+                        throw new ValidationException($"Missing '{fact.Name}' and found '{extra}'. Use '{fact.Name}' or set it to null.");
+                    continue;
+                }
                 throw new ValidationException($"Missing '{fact.Name}'.");
             }
             decisions.Add(new Decision(fact.Name, ReadValue(fact, value)));
@@ -95,13 +100,19 @@ internal sealed class FileAnswer(Definition[] outputs) : IAnswer
                 $"{fact.Name}.{field}", fact.Limits.GetValueOrDefault(field)));
     }
 
-    private static void CheckObject(JsonElement value, IEnumerable<string> names, string label)
+    private static string? CheckObject(JsonElement value, IEnumerable<string> names, string label)
     {
         if (value.ValueKind != JsonValueKind.Object) throw new ValidationException($"Expected an object for '{label}'.");
-        var available = names.ToHashSet();
+        var known = names.ToHashSet();
+        var seen = new HashSet<string>();
+        string? extra = null;
         foreach (var property in value.EnumerateObject())
-            if (!available.Remove(property.Name))
-                throw new ValidationException($"Unknown or repeated field '{property.Name}' in '{label}'.");
+        {
+            if (!seen.Add(property.Name))
+                throw new ValidationException($"Repeated field '{property.Name}' in '{label}'.");
+            if (!known.Contains(property.Name)) extra ??= property.Name;
+        }
+        return extra;
     }
 
     private static string Code(JsonElement value, string label, Dictionary<string, Option>? options)

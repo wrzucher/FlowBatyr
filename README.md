@@ -16,7 +16,9 @@ FlowBatyr.Ai uses the application's `IChatClient`. Register the client under the
 
 ```csharp
 services.AddAiSpecialist<Review>("supervisor", model: "sales");
-var plan = new CasePlan().Decide<Verdict>("supervisor");
+var plan = new CasePlan()
+    .Decide<Verdict>("supervisor")
+    .Require<Verdict>(verdict => verdict.Approved);
 
 [Description("Check the offer against available stock.")]
 public sealed record Review(
@@ -31,7 +33,7 @@ public static class Notes
 }
 ```
 
-The supervisor reads the cards on the Focus desk. The plan names the required verdict. A null correction leaves the previous note alone. Flow checks the whole reply before writing any facts. Focus saves each fact separately.
+The supervisor reads the cards on the Focus desk. A current refusal ends the run with `Rejected` if no more work is due. Before sending an offer, check that the verdict cites that exact version. A null correction leaves the previous note alone. Extra model fields are ignored. Missing required fields cause a correction. Flow checks the whole reply before writing any facts. Focus saves each fact separately.
 
 Register an `IAiJournal` to receive each attempt, including rejected and canceled calls. Journal failures reach the caller. Already saved decisions stay in Focus.
 

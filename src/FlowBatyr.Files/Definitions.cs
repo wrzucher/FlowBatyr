@@ -61,4 +61,5 @@ internal sealed class Definition(string name, int line)
     }
 }
 
-internal sealed record Row(List<Definition> Decisions, List<(Definition Fact, string Code)> Conditions, int Returns);
+internal sealed record FileStep(Definition Fact, List<(Definition Fact, string Code)> Conditions,
+    int Returns, string? Required);

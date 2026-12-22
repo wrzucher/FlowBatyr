@@ -9,6 +9,7 @@ internal sealed partial class Reader
     private static readonly Dictionary<string, string> Aliases = new()
     {
         ["Этажи"] = "Floors", ["План"] = "Plan", ["Специалисты"] = "Specialists", ["Факты"] = "Facts",
+        ["Одновременно"] = "At once", ["Нужно"] = "Require",
         ["Решить"] = "Decide", ["Если"] = "When", ["Возвратов"] = "Returns", ["Как"] = "How",
         ["Модель"] = "Model", ["Решает"] = "By", ["Кладёт"] = "From", ["Значение"] = "Value",
         ["Живёт"] = "Lives", ["Копится"] = "Accumulates", ["Можно пропустить"] = "Optional",

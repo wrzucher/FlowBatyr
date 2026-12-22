@@ -5,13 +5,15 @@ A file describes one plan and the cards on each desk. The application supplies t
 ```yaml
 Plan:
   - Decide: Needs
-  - Decide: Inventory
-    When: { Needs: stock }
-  - Decide: Payment
-    When: { Needs: finance }
+  - At once:
+      - Decide: Inventory
+        When: { Needs: stock }
+      - Decide: Payment
+        When: { Needs: finance }
   - Decide: Reply
     Returns: 1
   - Decide: Approval
+    Require: approve
 
 Specialists:
   planner: { How: Choose the information the buyer needs. }
@@ -61,8 +63,9 @@ Open a fresh turn once. Use the same plan for later runs on that turn. A file ca
 
 ## Choosing work
 
-- Each step names a required fact. A model writes all facts assigned to it in one answer. In the example the manager can omit Correction on approval.
-- `Decide: [Inventory, Payment]` starts both specialists together. Each must be able to work without reading the other's decisions. A row shares its conditions. Use separate steps when the conditions differ.
+- Each step names a required fact. A model writes all facts assigned to it in one answer. On approval the manager can omit Correction or set it to null. An unknown key alongside an omitted optional fact may be a typo. Flow asks for that fact by name or an explicit null.
+- `Decide: [Inventory, Payment]` starts both specialists together. Each must be able to work without reading the other's decisions. The short form shares its conditions. Use the expanded `At once` form above for different conditions, return limits or required outcomes.
+- `When` controls whether a step runs. `Require` checks the decision when the plan has no more work. A disabled step is exempt. Waiting and exhausted returns take precedence over rejection. A current refusal appears in `StoppedAt` with state `Decided`, and the result is `Rejected`. Flow never changes a hand-written draft just to pass this check.
 - Each `When` entry tests one option. All entries must hold. A `Several` fact holds a list of codes. A test passes if the list contains the requested code. `Accumulates` keeps successive writes as separate facts.
 - Use `Fields: [Color, Finish]` for a structured result. `Options of Color: { blue: Ocean blue, red: Brick red }` limits the Color field. File decisions use strings, arrays of strings or dictionaries of string fields.
 

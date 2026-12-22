@@ -687,6 +687,133 @@
         },
         {
           "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.Require``1(System.Func{``0,System.Boolean})",
+            "name": "Require&lt;T&gt;",
+            "summary": "Checks the decision named after T when all work is done.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+          },
+          "parameters": [
+            {
+              "name": "condition",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  },
+                  {
+                    "name": "bool",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AcceptanceRequirements.The_supervisor_can_reject_a_hand_edited_offer_without_rewriting_it",
+                "name": "The_supervisor_can_reject_a_hand_edited_offer_without_rewriting_it",
+                "summary": "R10. `CasePlan.Require` names the value a decision must have for the plan to settle. When nothing is left to do and the value is different, `Flow.RunAsync` returns `Rejected` with that step in `FlowResult.StoppedAt`, even if the rejected answer was written or edited outside the plan.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AcceptanceRequirements.Disabled_checks_are_skipped_and_unfinished_work_takes_precedence_over_rejection",
+                "name": "Disabled_checks_are_skipped_and_unfinished_work_takes_precedence_over_rejection",
+                "summary": "R11. A step switched off by `CasePlan.When` is not checked by its `CasePlan.Require`. `ReturnsSpent` and `Waiting` win over `Rejected`.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.Require``1(FocusBatyr.FactKey{``0},System.Func{``0,System.Boolean})",
+            "name": "Require&lt;T&gt;",
+            "summary": "Checks a decision in the last row. A null value fails the check.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  },
+                  {
+                    "name": "bool",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AcceptanceRequirements.The_supervisor_can_reject_a_hand_edited_offer_without_rewriting_it",
+                "name": "The_supervisor_can_reject_a_hand_edited_offer_without_rewriting_it",
+                "summary": "R10. `CasePlan.Require` names the value a decision must have for the plan to settle. When nothing is left to do and the value is different, `Flow.RunAsync` returns `Rejected` with that step in `FlowResult.StoppedAt`, even if the rejected answer was written or edited outside the plan.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AcceptanceRequirements.Disabled_checks_are_skipped_and_unfinished_work_takes_precedence_over_rejection",
+                "name": "Disabled_checks_are_skipped_and_unfinished_work_takes_precedence_over_rejection",
+                "summary": "R11. A step switched off by `CasePlan.When` is not checked by its `CasePlan.Require`. `ReturnsSpent` and `Waiting` win over `Rejected`.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.Returns(System.Int32)",
             "name": "Returns",
             "summary": "Gives each step in the last row its own revision limit.",
@@ -786,6 +913,22 @@
           },
           "returns": "",
           "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AcceptanceRequirements.Only_selected_helpers_start_together_in_one_file_row",
+                "name": "Only_selected_helpers_start_together_in_one_file_row",
+                "summary": "F13. Steps of one row in a `FlowFile` can each have their own conditions, so a specialist chooses which of the others gather at once.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AcceptanceRequirements.The_file_requires_approval_before_a_review_can_settle",
+                "name": "The_file_requires_approval_before_a_review_can_settle",
+                "summary": "F14. A `FlowFile` step can name the option its fact must have for the plan to settle.",
+                "remarks": ""
+              }
+            },
             {
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_file_runs_rows_in_order_and_stops_after_the_allowed_revision",
@@ -1089,7 +1232,7 @@
           "node": {
             "id": "A:FlowBatyr|M:FlowBatyr.Flow.RunAsync(FlowBatyr.CasePlan,FocusBatyr.Scope,System.IProgress{FlowBatyr.FlowStep},System.Threading.CancellationToken)",
             "name": "RunAsync",
-            "summary": "Runs until the plan settles, waits or spends its returns.",
+            "summary": "Runs until no more work can proceed. Checks required values before settlement.",
             "remarks": "The caller must run only one plan at a time on a scope.",
             "sourceFile": "../../src/FlowBatyr/Flow.cs"
           },
@@ -1152,6 +1295,14 @@
           },
           "returns": "",
           "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AcceptanceRequirements.An_extra_note_is_ignored_but_a_missing_offer_price_needs_correction",
+                "name": "An_extra_note_is_ignored_but_a_missing_offer_price_needs_correction",
+                "summary": "S12. `AddAiSpecialist<T>` ignores a field that `T` does not have. A missing required field is an invalid answer.",
+                "remarks": ""
+              }
+            },
             {
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.The_consultant_reads_named_cards_and_records_a_nonempty_reply",
@@ -2239,7 +2390,7 @@
         "id": "A:FlowBatyr|T:FlowBatyr.FlowResult",
         "name": "FlowResult",
         "summary": "Lists the steps that stopped the run in plan order.",
-        "remarks": "A step out of returns shows Decided because its last decision still stands.",
+        "remarks": "Rejected and exhausted steps show Decided because their last decisions still stand.",
         "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
       },
       "isEnum": false,
@@ -2286,7 +2437,7 @@
           "node": {
             "id": "A:FlowBatyr|P:FlowBatyr.FlowResult.Settled",
             "name": "Settled",
-            "summary": "Whether every applicable decision is current.",
+            "summary": "Whether every applicable decision is current and meets its requirements.",
             "remarks": "",
             "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
           },
@@ -2339,6 +2490,15 @@
             "remarks": ""
           },
           "value": "2"
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|F:FlowBatyr.FlowState.Rejected",
+            "name": "Rejected",
+            "summary": "All work is done but a required decision failed its check.",
+            "remarks": ""
+          },
+          "value": "3"
         }
       ],
       "isRecord": false

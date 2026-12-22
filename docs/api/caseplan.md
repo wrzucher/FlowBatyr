@@ -16,6 +16,10 @@ An ordered set of decisions to make on a scope.
 
 - [When&lt;T&gt;](caseplan.reference.md#type-flowbatyr-caseplan-when-e9bab7b2) — Requires a matching non-null value of the named fact.
 
+- [Require&lt;T&gt;](caseplan.reference.md#type-flowbatyr-caseplan-require-cae508c9) — Checks the decision named after T when all work is done.
+
+- [Require&lt;T&gt;](caseplan.reference.md#type-flowbatyr-caseplan-require-102c563c) — Checks a decision in the last row. A null value fails the check.
+
 - [Returns](caseplan.reference.md#type-flowbatyr-caseplan-returns) — Gives each step in the last row its own revision limit.
 
 - [CasePlan](caseplan.reference.md#type-flowbatyr-caseplan-ctor)

@@ -20,6 +20,8 @@ public sealed class KeepRequirements
         var updates = Enumerable.Range(0, 102).Select(_ => Signal()).ToArray();
         using var services = Services().With(Writer, async desk =>
         {
+            // Let the previous model call unwind even when another request is already queued.
+            await Task.Yield();
             desks.Add(new(desk));
             var text = (await desk.GetAsync<Request>())!.Value!.Text;
             if (text == "pending")
