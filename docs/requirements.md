@@ -26,14 +26,12 @@ CasePlan
     CasePlan When<T>(condition)
     CasePlan When<T>(fact, condition)
     CasePlan Returns(count)
-    CasePlan OnDemand<T>(who)
-    CasePlan OnDemand(fact, who, specialist?)
 Flow
     FlowResult RunAsync(plan, scope, progress?, ct?)
     KeepAsync(plan, scope, progress?, ct?)
 FlowResult
     FlowState State                             Settled, Waiting, ReturnsSpent
-    IReadOnlyList<string> Facts                 the facts the plan stopped at
+    IReadOnlyList<FlowStep> StoppedAt           who and which fact the plan stopped at, in plan order
     bool Settled
 FlowStep                                        what IProgress<FlowStep> receives
     Fact, Who, State, Returns, Because          State: Seated, Decided, Waiting, Interrupted, Failed
@@ -69,19 +67,28 @@ FlowFileException
     IReadOnlyList<FlowFileError> Errors         Line, Message
 ```
 
+Limits of the promise
+
+- A plan ends when its specialists finish, outside changes stop, and a specialist causes no writes outside the plan. A specialist who has an outsider rewrite an input on every seat can keep a plan busy forever.
+- Focus never counts an author's own writes as unseen. When one step depends on another, the two need specialists with different names.
+- A verdict and a remark are two facts. A single fact for both would make an approval return the answer it approved.
+- A fact gathered earlier stays recorded when its step is switched off later.
+- Flow sends nothing. The application sends the version the verdict was based on.
+
 ## P. Plan and run
 
 - **P1.** `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled.
 - **P2.** `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody.
 - **P3.** `Flow.RunAsync` treats a recorded `null` as a decision.
 - **P4.** `CasePlan.When` skips a step while its condition does not hold. An absent fact and a `null` value do not satisfy a condition.
-- **P5.** `CasePlan.When` after `AtOnce` applies to every step of that row. Several conditions on a step must all hold.
+- **P5.** `CasePlan.When` and `CasePlan.Returns` after `AtOnce` apply to every step of that row, and each step counts its own returns. Several conditions on a step must all hold.
 - **P6.** `CasePlan.When` with a `FactKey<T>` reads the named fact.
 - **P7.** `Flow.RunAsync` settles a plan whose remaining steps are switched off by `CasePlan.When`, leaving their facts absent.
 - **P8.** `Flow.RunAsync` seats the specialist supplied to `CasePlan.Decide` with the plan, and otherwise the keyed `ISpecialist` registered under the step's name.
 - **P9.** `Flow.RunAsync` throws before seating anybody when a specialist of the plan is not registered. The message names the specialist and the fact.
 - **P10.** One `CasePlan` can run on many scopes at the same time.
 - **P11.** `Flow.RunAsync` on a reopened scope continues from the recorded decisions, so a run interrupted by a failure or a restart does not repeat finished steps.
+- **P12.** `CasePlan.Decide` rejects a second step for the same fact, so every fact has one place in the plan.
 
 ## A. Steps at once
 
@@ -91,16 +98,18 @@ FlowFileException
 ## R. Returns and refreshes
 
 - **R1.** When a later step records a fact that an earlier decision has not seen, `Flow.RunAsync` seats the earlier author again. The new decision is based on that fact.
-- **R2.** After the number of returns allowed by `CasePlan.Returns`, `Flow.RunAsync` stops with `ReturnsSpent` and names the fact. The last decision and the last remark stay recorded.
+- **R2.** After the number of returns allowed by `CasePlan.Returns`, `Flow.RunAsync` stops with `ReturnsSpent` and names the step in `FlowResult.StoppedAt`. The last decision and the last remark stay recorded.
 - **R3.** A step without `CasePlan.Returns` allows no return, so a plan that never agrees always ends.
-- **R4.** A change made outside the plan or in an earlier row refreshes a decision without spending a return, and starts the count of that step again.
+- **R4.** A change made outside the plan or in an earlier row refreshes a decision without spending a return, and starts the count of that step again, even when a remark arrives together with it.
 - **R5.** When an input changes while a specialist works, `Flow.RunAsync` seats the specialist again with the new input. The interrupted seat records nothing and spends no return.
 - **R6.** A verdict recorded for an earlier version of an answer does not settle the plan: `Flow.RunAsync` has the current version checked before it returns `Settled`.
 - **R7.** An old remark that the current answer has already seen causes no further return.
+- **R8.** Returns spent before the scope was reopened still count. `Flow.RunAsync` finds them in the recorded history when the remark was based on the decision it returned.
+- **R9.** An `OperationCanceledException` thrown by a specialist whose desk was not canceled is a failure of that specialist, and nobody is seated again because of it.
 
 ## W. Waiting for a person or a long job
 
-- **W1.** When a specialist finishes without recording the step's fact, `Flow.RunAsync` returns `Waiting` with the fact's name. Later rows are not seated.
+- **W1.** When a specialist finishes without recording the step's fact, `Flow.RunAsync` returns `Waiting` with the fact and the specialist in `FlowResult.StoppedAt`. Later rows are not seated.
 - **W2.** `AddPerson` registers a specialist who decides later at their own desk. After the decision is recorded, `Flow.RunAsync` continues with the next row.
 - **W3.** Replacing a model with a person under the same name changes neither the plan nor the other specialists.
 - **W4.** When the inputs of a person's decision change, `Flow.RunAsync` returns `Waiting` for a new decision and keeps the old one recorded.
@@ -118,17 +127,9 @@ FlowFileException
 - **K2.** `Flow.KeepAsync` seats only the specialists affected by a change. A write that is on nobody's desk seats nobody.
 - **K3.** `Flow.KeepAsync` whose plan spent its returns seats nobody until a change arrives from outside the plan.
 - **K4.** `Flow.KeepAsync` continues when the decision it waits for is recorded, even if no other specialist sees that fact.
-- **K5.** `Flow.KeepAsync` misses no change that arrives while the plan runs.
+- **K5.** `Flow.KeepAsync` takes into account the latest state of every change that arrives while the plan runs.
 - **K6.** `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions.
 - **K7.** Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally.
-
-## D. Facts on demand
-
-- **D1.** When a specialist of a running plan asks its desk for an absent fact listed in `CasePlan.OnDemand`, Flow seats that fact's specialist and the request returns the new fact.
-- **D2.** `Flow.RunAsync` does not seat an `OnDemand` specialist whose fact nobody asked for.
-- **D3.** Specialists who ask for the same absent fact at the same time share one seat of its `OnDemand` specialist.
-- **D4.** A circle of `OnDemand` requests throws and names the facts of the circle.
-- **D5.** A desk used outside a running plan gets no fact on demand.
 
 ## V. Projections
 
@@ -169,8 +170,7 @@ FlowFileException
 - **F6.** The options of a `FlowFile` fact and of its fields limit the model's answer and are listed in its instruction.
 - **F7.** A `FlowFile` fact can hold several options, and a condition holds when the option is among them, so one specialist can choose what the others gather.
 - **F8.** One specialist of a `FlowFile` records all its facts in one answer. A fact marked as optional can be left out.
-- **F9.** `FlowFile.Read` reports every mistake at once with its line: an unknown word, specialist, fact, field, floor, or option, a fact nobody decides or sees, and steps at once that see each other.
+- **F9.** `FlowFile.Read` reports every mistake at once with its line: an unknown word, specialist, fact, field, floor, or option, a fact nobody decides or sees, steps at once that see each other, and words of specialists that refer to each other in a circle.
 - **F10.** The text of a `FlowFile` is an input of every AI decision made from it. Reading that text again with `Fact.BasedOn` renders the desk as the author saw it, after the file has changed.
 - **F11.** The words of the format can be written in English or in Russian.
 - **F12.** Two `FlowFile` plans with the same names of specialists and facts run at the same time without affecting each other.
-- **F13.** A `FlowFile` can list facts on demand.
