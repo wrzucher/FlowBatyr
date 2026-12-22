@@ -4,6 +4,8 @@
     <Description>Runs ordered decision plans over FocusBatyr facts.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="FlowBatyr.Files" />
+    <InternalsVisibleTo Include="FlowBatyr.Ai" />
     <PackageReference Include="FocusBatyr" Version="0.3.0-preview.3" />
   </ItemGroup>
 </Project>

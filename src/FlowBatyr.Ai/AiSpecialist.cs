@@ -97,9 +97,8 @@ internal sealed class AiSpecialist(IChatClient client, Projections projections, 
     {
         var cards = new List<Card>();
         var contents = new List<AIContent>();
-        foreach (var fact in facts)
+        foreach (var (fact, card) in projections.Present(desk.Who, facts))
         {
-            if (projections.Render(desk.Who, [fact]) is not [var card]) continue;
             cards.Add(card);
             var label = $"{card.Fact}: ";
             contents.Add(new TextContent((card.Text.StartsWith(label, StringComparison.Ordinal)

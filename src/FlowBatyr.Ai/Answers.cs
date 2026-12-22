@@ -56,7 +56,10 @@ internal sealed class StructuredAnswer<T> : IAnswer
             TransformSchemaNode = (context, node) =>
             {
                 if (context.PropertyInfo?.AttributeProvider is not PropertyInfo property) return node;
-                if (property.GetCustomAttribute<DescriptionAttribute>() is { } words)
+                var words = property.GetCustomAttribute<DescriptionAttribute>()
+                    ?? (context.PropertyInfo.AssociatedParameter?.AttributeProvider as ParameterInfo)
+                        ?.GetCustomAttribute<DescriptionAttribute>();
+                if (words is not null)
                     node["description"] = words.Description;
                 if (choices.For(property) is { } allowed)
                 {

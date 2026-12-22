@@ -55,6 +55,7 @@ public sealed class AiRequirements
         var call = Assert.Single(model.Calls);
         Assert.Equal("Choose a car for this buyer.", call.Messages[0].Text);
         var format = Assert.IsType<ChatResponseFormatJson>(call.Options!.ResponseFormat);
+        Assert.Equal("Model on offer", format.Schema!.Value.GetProperty("properties").GetProperty("model").GetProperty("description").GetString());
         Assert.Equal("integer", format.Schema!.Value.GetProperty("properties").GetProperty("price").GetProperty("type").GetString());
         Assert.Equal(options.Temperature, call.Options.Temperature);
         Assert.Null(options.ResponseFormat);
@@ -145,7 +146,7 @@ public sealed class AiRequirements
         Assert.Equal(ChatRole.Assistant, messages[^2].Role);
         Assert.Equal("""{"code":"X"}""", messages[^2].Text);
         Assert.Equal(ChatRole.User, messages[^1].Role);
-        Assert.Contains("Code", messages[^1].Text);
+        Assert.Contains("code", messages[^1].Text);
         Assert.Contains("'X'", messages[^1].Text);
         Assert.Contains("A, B", messages[^1].Text);
         Assert.Equal("B", (await turn.GetAsync<Choice>())!.Value!.Code);

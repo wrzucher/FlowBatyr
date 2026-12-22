@@ -12,6 +12,8 @@
     <PackageReference Include="ControlBatyr.Requirements" Version="0.1.0-preview.14" />
     <PackageReference Include="ControlBatyr.Inspection" Version="0.1.0-preview.14" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <EmbeddedResource Include="Dealership.ru.yaml" WithCulture="false" />
+    <ProjectReference Include="../../src/FlowBatyr.Files/FlowBatyr.Files.csproj" />
     <ProjectReference Include="../../src/FlowBatyr.Ai/FlowBatyr.Ai.csproj" />
     <ProjectReference Include="../../src/FlowBatyr/FlowBatyr.csproj" />
   </ItemGroup>

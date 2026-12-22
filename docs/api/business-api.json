@@ -736,6 +736,318 @@
       "recordEvents": []
     },
     {
+      "name": "FlowFile",
+      "node": {
+        "id": "A:FlowBatyr.Files|T:FlowBatyr.Files.FlowFile",
+        "name": "FlowFile",
+        "summary": "A plan, its desk cards and the exact YAML that defines them.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Files|M:FlowBatyr.Files.FlowFile.Read(System.String,System.Type[])",
+            "name": "Read",
+            "summary": "Reads a plan. Pass the floor types named in the file.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+          },
+          "parameters": [
+            {
+              "name": "text",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "floors",
+              "type": {
+                "name": "",
+                "arguments": [
+                  {
+                    "name": "Type",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "[]"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "FlowFile",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_file_runs_rows_in_order_and_stops_after_the_allowed_revision",
+                "name": "A_file_runs_rows_in_order_and_stops_after_the_allowed_revision",
+                "summary": "F1. `FlowFile.Read` turns a YAML text into a `CasePlan` that `Flow` runs like a plan written in C#: order, rows, conditions, and returns.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_registered_clerk_a_model_and_a_person_share_one_plan",
+                "name": "A_registered_clerk_a_model_and_a_person_share_one_plan",
+                "summary": "F3. A specialist with an instruction in the file is an AI specialist. One without an instruction is taken from the application's registrations, so code and people take part by name.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.An_option_replaces_general_words_and_unaddressed_cards_stay_hidden",
+                "name": "An_option_replaces_general_words_and_unaddressed_cards_stay_hidden",
+                "summary": "F4. A specialist sees a fact of a `FlowFile` only when the file gives them words for it. Words inside a chosen option replace the general ones.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words",
+                "name": "The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words",
+                "summary": "F5. A `FlowFile` projection can use the value, its fields, and the words shown to another specialist. A reference to a card that specialist does not have hides the card.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes",
+                "name": "Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes",
+                "summary": "F6. The options of a `FlowFile` fact and of its fields limit the model's answer and are listed in its instruction.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_planner_selects_stock_and_finance_without_requesting_delivery",
+                "name": "A_planner_selects_stock_and_finance_without_requesting_delivery",
+                "summary": "F7. A `FlowFile` fact can hold several options, and a condition holds when the option is among them, so one specialist can choose what the others gather.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.One_review_can_include_a_note_or_leave_it_out",
+                "name": "One_review_can_include_a_note_or_leave_it_out",
+                "summary": "F8. One specialist of a `FlowFile` records all its facts in one answer. A fact marked as optional can be left out.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards",
+                "name": "The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards",
+                "summary": "F9. `FlowFile.Read` reports every mistake at once with its line: an unknown word, specialist, fact, field, floor, or option, a fact nobody decides or sees, steps at once that see each other, and words of specialists that refer to each other in a circle.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_original_file_in_the_decision_restores_the_words_sales_saw",
+                "name": "The_original_file_in_the_decision_restores_the_words_sales_saw",
+                "summary": "F10. The text of a `FlowFile` is an input of every AI decision made from it. Reading that text again with `Fact.BasedOn` renders the desk as the author saw it, after the file has changed.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_Russian_dealership_plan_uses_the_same_runner",
+                "name": "The_Russian_dealership_plan_uses_the_same_runner",
+                "summary": "F11. The words of the format can be written in English or in Russian.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Concurrent_files_keep_their_own_models_instructions_and_cards",
+                "name": "Concurrent_files_keep_their_own_models_instructions_and_cards",
+                "summary": "F12. Two `FlowFile` plans with the same names of specialists and facts run at the same time without affecting each other.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Files|M:FlowBatyr.Files.FlowFile.OpenAsync(FocusBatyr.Scope)",
+            "name": "OpenAsync",
+            "summary": "Declares the file's facts on a fresh scope and saves its starting values.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+          },
+          "parameters": [
+            {
+              "name": "scope",
+              "type": {
+                "name": "Scope",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages",
+                "name": "Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages",
+                "summary": "F2. `FlowFile.OpenAsync` describes the facts of the file on a scope and records the values written in the file.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFile.Plan",
+            "name": "Plan",
+            "summary": "The plan can run on any scope opened for this file.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFile.Projections",
+            "name": "Projections",
+            "summary": "Shows only the cards defined by the file, in file order.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "Projections",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFile.Text",
+            "name": "Text",
+            "summary": "The original file text.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFile.TextFact",
+            "name": "TextFact",
+            "summary": "The version of the file used by a model decision.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "FactKey",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "FlowFileException",
+      "node": {
+        "id": "A:FlowBatyr.Files|T:FlowBatyr.Files.FlowFileException",
+        "name": "FlowFileException",
+        "summary": "The file could not be turned into a plan.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFileException.Errors",
+            "name": "Errors",
+            "summary": "All problems found while reading the file.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "FlowFileError",
+                "modelId": "A:FlowBatyr.Files|T:FlowBatyr.Files.FlowFileError",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
       "name": "Flow",
       "node": {
         "id": "A:FlowBatyr|T:FlowBatyr.Flow",
@@ -1864,6 +2176,51 @@
             "summary": "",
             "remarks": "",
             "sourceFile": "../../src/FlowBatyr/Projections.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr.Files|T:FlowBatyr.Files.FlowFileError",
+        "name": "FlowFileError",
+        "summary": "A problem on a one-based line in the file.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFileError.Line",
+            "name": "Line",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFileError.Message",
+            "name": "Message",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
           },
           "type": {
             "name": "string",

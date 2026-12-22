@@ -26,10 +26,15 @@ public static class AiServices
 
     private static IServiceCollection Register(IServiceCollection services, string who, string? instruction,
         string? model, ChatOptions? options, Func<IReadOnlyList<Fact>, IAnswer> answer) =>
-        services.AddKeyedTransient<ISpecialist>(who, (provider, _) => new AiSpecialist(
+        services.AddKeyedTransient<ISpecialist>(who, (provider, _) =>
+            Create(provider, provider.GetRequiredService<Projections>(), instruction, model, options, answer));
+
+    internal static ISpecialist Create(IServiceProvider provider, Projections projections, string? instruction,
+        string? model, ChatOptions? options, Func<IReadOnlyList<Fact>, IAnswer> answer) =>
+        new AiSpecialist(
             model is null ? provider.GetRequiredService<IChatClient>() : provider.GetRequiredKeyedService<IChatClient>(model),
-            provider.GetRequiredService<Projections>(), provider.GetServices<Media>().ToArray(),
-            provider.GetService<IAiJournal>(), instruction, model, options, answer));
+            projections, provider.GetServices<Media>().ToArray(),
+            provider.GetService<IAiJournal>(), instruction, model, options, answer);
 }
 
 internal sealed record Media(Func<object, IEnumerable<AIContent>> Render);

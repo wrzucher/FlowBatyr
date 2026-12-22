@@ -9,6 +9,10 @@ flow.md
 flow.reference.md
 flowbatyrservicecollectionextensions.md
 flowbatyrservicecollectionextensions.reference.md
+flowfile.md
+flowfile.reference.md
+flowfileexception.md
+flowfileexception.reference.md
 iaijournal.md
 iaijournal.reference.md
 index.md

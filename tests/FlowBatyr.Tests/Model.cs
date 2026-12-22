@@ -53,7 +53,7 @@ internal sealed record Choice([property: OneOf<Catalog>(nameof(Catalog.Cars))] s
 internal sealed record Shortlist(Choice[] Cars);
 
 [Description("Choose a car for this buyer.")]
-internal sealed record Offer(string Model, int Price);
+internal sealed record Offer([Description("Model on offer")] string Model, int Price);
 
 internal sealed record Check(
     [property: Put] Verdict Verdict,

@@ -12,6 +12,10 @@
 
 - [CasePlan](caseplan.md) — An ordered set of decisions to make on a scope.
 
+- [FlowFile](flowfile.md) — A plan, its desk cards and the exact YAML that defines them.
+
+- [FlowFileException](flowfileexception.md) — The file could not be turned into a plan.
+
 - [Flow](flow.md) — Seats specialists for missing or outdated decisions.
 
 - [FlowBatyrServiceCollectionExtensions](flowbatyrservicecollectionextensions.md) — Registers the plan runner and its specialists.

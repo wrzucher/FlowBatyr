@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Read FlowBatyr plans and desk cards from YAML.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FlowBatyr.Ai/FlowBatyr.Ai.csproj" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+</Project>

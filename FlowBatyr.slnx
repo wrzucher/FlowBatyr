@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/FlowBatyr/FlowBatyr.csproj" />
     <Project Path="src/FlowBatyr.Ai/FlowBatyr.Ai.csproj" />
+    <Project Path="src/FlowBatyr.Files/FlowBatyr.Files.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/FlowBatyr.Tests/FlowBatyr.Tests.csproj" />

@@ -1,6 +1,8 @@
 using System.Collections;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using FocusBatyr;
 
 namespace FlowBatyr.Ai;
@@ -36,6 +38,9 @@ internal sealed class Choices(IReadOnlyList<Fact> facts)
         return lists[(source, collection)] = allowed;
     }
 
+    private static string JsonName(PropertyInfo property) =>
+        property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? JsonNamingPolicy.CamelCase.ConvertName(property.Name);
+
     private static bool Readable(PropertyInfo property) => property.CanRead && property.GetIndexParameters().Length == 0;
 
     private static string Key(object? item)
@@ -68,7 +73,7 @@ internal sealed class Choices(IReadOnlyList<Fact> facts)
             if (For(property) is { } allowed)
             {
                 if (property.GetValue(value) is string selected && !allowed.Contains(selected, StringComparer.Ordinal))
-                    throw new ValidationException($"{type.Name}.{property.Name} is '{selected}'. Allowed values: {string.Join(", ", allowed)}.");
+                    throw new ValidationException($"{JsonName(property)} is '{selected}'. Allowed values: {string.Join(", ", allowed)}.");
             }
             else if (property.GetMethod?.IsPublic == true && Readable(property) && property.GetValue(value) is { } child)
                 Visit(child, seen);

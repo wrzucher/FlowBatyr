@@ -10,6 +10,8 @@ public sealed class Projections
 {
     private readonly Dictionary<(string Fact, string Who), Func<object, string?>> cards = [];
 
+    internal Func<string, IEnumerable<Fact>, IEnumerable<(Fact Fact, Card Card)>>? FileCards { get; init; }
+
     /// <summary>Sets the words for a fact named after T.</summary>
     public Projections Show<T>(string who, Func<T, string?> card) =>
         Show(new FactKey<T>(typeof(T).Name), who, card);
@@ -23,18 +25,22 @@ public sealed class Projections
     }
 
     /// <summary>Renders non-empty inputs in the supplied order, including historical inputs.</summary>
-    public IReadOnlyList<Card> Render(string who, IEnumerable<Fact> facts)
+    public IReadOnlyList<Card> Render(string who, IEnumerable<Fact> facts) =>
+        Present(who, facts).Select(item => item.Card).ToArray();
+
+    internal IEnumerable<(Fact Fact, Card Card)> Present(string who, IEnumerable<Fact> facts) =>
+        FileCards?.Invoke(who, facts) ?? Registered(who, facts);
+
+    private IEnumerable<(Fact, Card)> Registered(string who, IEnumerable<Fact> facts)
     {
-        var result = new List<Card>();
         foreach (var fact in facts)
         {
             if (fact.Value is null) continue;
             var text = cards.TryGetValue((fact.Name, who), out var show)
                 ? show(fact.Value)
                 : $"{fact.Name}: {fact.Value}";
-            if (text is not null) result.Add(new Card(fact.Name, text));
+            if (text is not null) yield return (fact, new Card(fact.Name, text));
         }
 
-        return result;
     }
 }

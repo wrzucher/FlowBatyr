@@ -34,3 +34,7 @@ public static class Notes
 The supervisor reads the cards on the Focus desk. The plan names the required verdict. A null correction leaves the previous note alone. Flow checks the whole reply before writing any facts. Focus saves each fact separately.
 
 Register an `IAiJournal` to receive each attempt, including rejected and canceled calls. Journal failures reach the caller. Already saved decisions stay in Focus.
+
+## Plan files
+
+[FlowBatyr.Files](docs/plan-files.md) reads YAML plans with English or Russian keywords. A file can assign work to code, people and models and give each specialist different words for the same fact.
