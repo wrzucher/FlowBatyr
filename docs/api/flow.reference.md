@@ -51,6 +51,17 @@ The caller must run only one plan at a time on a scope.
 
 **Requirements**
 
+- S1. `AddAiSpecialist` with a text fact sends the instruction and the specialist's cards to the model and records the reply as that fact.
+- S2. `AddAiSpecialist<T>` requests an answer by the schema of `T` and records it as the fact `T`. The instruction defaults to the type's `[Description]`.
+- S3. With `[Put]` on properties of `T`, `AddAiSpecialist<T>` records each marked non-null property as its own fact and does not record `T`.
+- S4. `AddAiSpecialist<T>` puts the current values of an `[OneOf]` source into the schema, at any depth of the answer.
+- S5. `AddAiSpecialist<T>` returns an invalid answer to the model once with the reason. Nothing is recorded before an answer is valid.
+- S6. A second invalid answer throws `AiAnswerException` with the reason and records nothing.
+- S7. `AddAiSpecialist<T>` treats a failed `IValidatableObject` rule of `T` as an invalid answer, so a rule over several properties reaches the model as a reason.
+- S8. `AddAiSpecialist` uses the `IChatClient` registered under the model name. An absent name throws, and no other model is called.
+- S9. `AddAiContent<T>` sends the contents of a fact, such as audio or an image, to the model together with its card.
+- S10. Cancellation of the desk reaches the model call, and a late answer records nothing.
+- S11. `AddAiSpecialist` reads its cards through the registered `Projections`.
 - P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P3. `Flow.RunAsync` treats a recorded `null` as a decision. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
@@ -109,6 +120,7 @@ Use one runner per scope. Scope cancellation ends the watch normally.
 - K5. `Flow.KeepAsync` takes into account the latest state of every change that arrives while the plan runs.
 - K6. `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions.
 - K7. Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally.
+- K8. `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way.
 
 ## Models
 

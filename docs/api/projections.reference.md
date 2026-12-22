@@ -70,7 +70,7 @@ Renders non-empty inputs in the supplied order, including historical inputs.
 | who | string |
 | facts | IEnumerable&lt;Fact&gt; |
 
-**Returns:** IReadOnlyList&lt;[Card](#type-flowbatyr-card)&gt;
+**Returns:** IReadOnlyList&lt;[Card](shared.md#type-flowbatyr-card)&gt;
 
 **Requirements**
 
@@ -85,20 +85,3 @@ Renders non-empty inputs in the supplied order, including historical inputs.
 #### Projections
 
 [Source](../../src/FlowBatyr/Projections.cs)
-
-## Models
-
-<a id="type-flowbatyr-card"></a>
-
-### Card
-
-[Source](../../src/FlowBatyr/Projections.cs)
-
-A fact rendered for one specialist.
-
-#### Data
-
-| Name | Type |
-| --- | --- |
-| Fact | string |
-| Text | string |

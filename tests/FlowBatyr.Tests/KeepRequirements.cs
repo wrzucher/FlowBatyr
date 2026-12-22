@@ -281,6 +281,47 @@ public sealed class KeepRequirements
         Assert.Null(await turn.GetAsync<Answer>());
     }
 
+    /// <summary>K8. `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way.</summary>
+    [FactAttribute]
+    [Requirement<Flow>(nameof(Flow.KeepAsync))]
+    public async Task The_clerk_resumes_when_the_missing_stock_arrives()
+    {
+        // The clerk takes an empty slot. A person at the next desk takes nothing.
+        var waiting = Signal();
+        var ready = Signal();
+        var seats = 0;
+        var people = 0;
+        using var services = Services().With(Writer, async desk =>
+        {
+            seats++;
+            if (await desk.GetAsync<Stock>() is { Value: { } stock })
+                await desk.PutAsync(new Answer(stock.Model));
+        }).AddPerson(Reviewer).BuildServiceProvider();
+        var turn = services.Open();
+        var plan = new CasePlan().AtOnce(row => row.Decide<Answer>(Writer).Decide<Verdict>(Reviewer));
+        var screen = new Screen(step =>
+        {
+            if (step.Who == Reviewer && step.State == FlowStepState.Waiting) people++;
+            if (step.Who == Writer && step.State == FlowStepState.Waiting) waiting.TrySetResult();
+            if (step.State == FlowStepState.Decided) ready.TrySetResult();
+        });
+
+        // The warehouse supplies the missing car.
+        var live = services.Runner().KeepAsync(plan, turn, screen, TestContext.Current.CancellationToken);
+        await Reached(waiting.Task);
+        await turn.Desk("warehouse").PutAsync(new Stock("Coupe"));
+        await Reached(ready.Task);
+        turn.Cancel();
+        await Reached(live);
+
+        // Only the clerk returned to work.
+        Assert.Equal((2, 1), (seats, people));
+        Assert.Equal("Coupe", (await turn.GetAsync<Answer>())!.Value!.Text);
+    }
+
+    [SeenBy(Writer)]
+    private sealed record Stock(string Model);
+
     private sealed class Screen(Action<FlowStep> report) : IProgress<FlowStep>
     {
         public void Report(FlowStep value) => report(value);

@@ -36,9 +36,9 @@ public sealed class Flow(IServiceProvider services)
                 var desks = names.Select(who => scope.Desk(who)).Append(scope.Desk(observer, keys)).ToArray();
                 // Take empty slots too. A first null decision must wake the plan.
                 foreach (var desk in desks) await desk.GetAllAsync();
+                var result = await run.ExecuteAsync();
                 using var wake = CancellationTokenSource.CreateLinkedTokenSource(
-                    [ct, scope.Token, .. desks.Select(d => d.Token)]);
-                await run.ExecuteAsync();
+                    [ct, scope.Token, .. desks.Select(d => d.Token), .. run.WaitingTokens(result)]);
                 await Task.Delay(Timeout.Infinite, wake.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 GC.KeepAlive(desks); // Focus holds weak references to desks.
             }
@@ -68,7 +68,10 @@ public sealed class Flow(IServiceProvider services)
         private readonly ReturnHistory history = new(plan, scope);
         private readonly Dictionary<CasePlan.Step, ISpecialist> specialists = plan.Steps.ToDictionary(s => s, resolve);
         private readonly Dictionary<CasePlan.Step, (Guid Id, int Count)> spent = [];
-        private readonly Dictionary<CasePlan.Step, Guid?> waiting = [];
+        private readonly Dictionary<CasePlan.Step, (Guid? Id, Desk Desk)> waiting = [];
+        internal IEnumerable<CancellationToken> WaitingTokens(FlowResult result) =>
+            waiting.Where(pair => result.StoppedAt.Any(stop => stop.Fact == pair.Key.Key.Name))
+                .Select(pair => pair.Value.Desk.Token);
 
         internal async Task<FlowResult> ExecuteAsync()
         {
@@ -87,7 +90,7 @@ public sealed class Flow(IServiceProvider services)
                 var outcomes = await Task.WhenAll(ready.Select(SeatAsync));
                 foreach (var (seat, outcome) in ready.Zip(outcomes))
                 {
-                    if (outcome.State == FlowStepState.Waiting) waiting[seat.Step] = seat.Previous;
+                    if (outcome.State == FlowStepState.Waiting) waiting[seat.Step] = (seat.Previous, outcome.Desk);
                     if (outcome.Id is { } id) spent[seat.Step] = (id, outcome.Returns);
                 }
             }
@@ -107,7 +110,8 @@ public sealed class Flow(IServiceProvider services)
                 }
 
                 var decision = await scope.GetAsync(step.Key);
-                if (waiting.TryGetValue(step, out var prior) && prior != decision?.Id) waiting.Remove(step);
+                if (waiting.TryGetValue(step, out var prior) &&
+                    (prior.Id != decision?.Id || prior.Desk.Token.IsCancellationRequested)) waiting.Remove(step);
                 if (decision is null)
                 {
                     row.Add(new(step, null, 0, false, []));
@@ -129,7 +133,7 @@ public sealed class Flow(IServiceProvider services)
             return row;
         }
 
-        private async Task<(FlowStepState State, Guid? Id, int Returns)> SeatAsync(Seat seat)
+        private async Task<(FlowStepState State, Guid? Id, int Returns, Desk Desk)> SeatAsync(Seat seat)
         {
             Guid? id = null;
             var desk = scope.Desk(seat.Step.Who);
@@ -166,7 +170,7 @@ public sealed class Flow(IServiceProvider services)
 
             progress?.Report(outcome);
             CheckCancellation();
-            return (outcome.State, id, outcome.Returns);
+            return (outcome.State, id, outcome.Returns, desk);
         }
 
         private void CheckCancellation()

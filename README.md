@@ -9,3 +9,28 @@ Djay this Flow, Batyr!
 ## Status
 
 FlowBatyr runs ordered decisions at [FocusBatyr](https://github.com/wrzucher/FocusBatyr) desks. Independent specialists can work at once. A live plan refreshes decisions as inputs change. It supports conditions, bounded returns, waiting for a person, progress reports and role-specific cards. See the [current API](docs/api/index.md) and the [full requirements](docs/requirements.md).
+
+## Model specialists
+
+FlowBatyr.Ai uses the application's `IChatClient`. Register the client under the model name, or omit the name to use the default client.
+
+```csharp
+services.AddAiSpecialist<Review>("supervisor", model: "sales");
+var plan = new CasePlan().Decide<Verdict>("supervisor");
+
+[Description("Check the offer against available stock.")]
+public sealed record Review(
+    [property: Put] Verdict Verdict,
+    [property: Put(typeof(Notes), nameof(Notes.Correction))] string? Correction);
+
+public sealed record Verdict(bool Approved);
+
+public static class Notes
+{
+    public static readonly FactKey<string> Correction = new();
+}
+```
+
+The supervisor reads the cards on the Focus desk. The plan names the required verdict. A null correction leaves the previous note alone. Flow checks the whole reply before writing any facts. Focus saves each fact separately.
+
+Register an `IAiJournal` to receive each attempt, including rejected and canceled calls. Journal failures reach the caller. Already saved decisions stay in Focus.

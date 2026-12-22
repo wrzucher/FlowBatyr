@@ -2,6 +2,7 @@
   <PropertyGroup>
     <ControlBatyrProfile>library</ControlBatyrProfile>
     <ControlBatyrDocumentationDirectory>../../docs/api</ControlBatyrDocumentationDirectory>
+    <IsTestingPlatformApplication>true</IsTestingPlatformApplication>
     <IsTestProject>true</IsTestProject>
     <OutputType>Exe</OutputType>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
@@ -11,6 +12,7 @@
     <PackageReference Include="ControlBatyr.Requirements" Version="0.1.0-preview.14" />
     <PackageReference Include="ControlBatyr.Inspection" Version="0.1.0-preview.14" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <ProjectReference Include="../../src/FlowBatyr.Ai/FlowBatyr.Ai.csproj" />
     <ProjectReference Include="../../src/FlowBatyr/FlowBatyr.csproj" />
   </ItemGroup>
 </Project>

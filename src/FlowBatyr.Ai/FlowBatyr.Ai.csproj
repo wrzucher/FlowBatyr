@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>AI specialists and a call journal for FlowBatyr.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FlowBatyr/FlowBatyr.csproj" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.1" />
+  </ItemGroup>
+</Project>

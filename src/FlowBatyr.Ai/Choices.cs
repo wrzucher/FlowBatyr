@@ -1,0 +1,77 @@
+using System.Collections;
+using System.ComponentModel.DataAnnotations;
+using System.Reflection;
+using FocusBatyr;
+
+namespace FlowBatyr.Ai;
+
+// Focus validates each write. A split answer needs the same checks before its first write.
+internal sealed class Choices(IReadOnlyList<Fact> facts)
+{
+    private readonly Dictionary<(Type, string?), string[]> lists = [];
+
+    internal string[]? For(PropertyInfo property)
+    {
+        var limit = property.CustomAttributes.FirstOrDefault(a => a.AttributeType.IsGenericType &&
+            a.AttributeType.GetGenericTypeDefinition() == typeof(OneOfAttribute<>));
+        if (limit is null) return null;
+        if (property.PropertyType != typeof(string) || !Readable(property))
+            throw new InvalidOperationException($"{property.Name} must be a readable string.");
+
+        var source = limit.AttributeType.GetGenericArguments()[0];
+        var collection = (string?)limit.ConstructorArguments[0].Value;
+        if (lists.TryGetValue((source, collection), out var known)) return known;
+
+        var value = facts.LastOrDefault(f => f.Name == source.Name)?.Value;
+        if (!source.IsInstanceOfType(value))
+            throw new InvalidOperationException($"Missing {source.Name} for {property.Name} on the desk.");
+        var fields = source.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => Readable(p) && p.PropertyType != typeof(string) &&
+                typeof(IEnumerable).IsAssignableFrom(p.PropertyType) && (collection is null || p.Name == collection))
+            .ToArray();
+        if (fields is not [var field] || field.GetValue(value) is not IEnumerable items)
+            throw new InvalidOperationException($"{source.Name} must supply one collection for {property.Name}.");
+        var allowed = items.Cast<object?>().Select(Key).ToArray();
+        if (allowed.Length == 0) throw new InvalidOperationException($"{source.Name}.{field.Name} is empty.");
+        return lists[(source, collection)] = allowed;
+    }
+
+    private static bool Readable(PropertyInfo property) => property.CanRead && property.GetIndexParameters().Length == 0;
+
+    private static string Key(object? item)
+    {
+        if (item is string text) return text;
+        var keys = item?.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.IsDefined(typeof(KeyAttribute), false)).ToArray();
+        if (keys is [var key] && key.PropertyType == typeof(string) && Readable(key) && key.GetValue(item) is string id)
+            return id;
+        throw new InvalidOperationException("Each option must be a string or have one string [Key].");
+    }
+
+    internal void Check(object value) => Visit(value, new HashSet<object>(ReferenceEqualityComparer.Instance));
+
+    private void Visit(object value, HashSet<object> seen)
+    {
+        if (value is string || !seen.Add(value)) return;
+        if (value is IEnumerable items)
+            foreach (var item in items)
+                if (item is not null) Visit(item, seen);
+
+        var type = value.GetType();
+        var assembly = type.Assembly.GetName().Name!;
+        if (type.Assembly == typeof(object).Assembly || assembly.StartsWith("System.", StringComparison.Ordinal)
+            || assembly.StartsWith("Microsoft.", StringComparison.Ordinal))
+            return;
+
+        foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+        {
+            if (For(property) is { } allowed)
+            {
+                if (property.GetValue(value) is string selected && !allowed.Contains(selected, StringComparer.Ordinal))
+                    throw new ValidationException($"{type.Name}.{property.Name} is '{selected}'. Allowed values: {string.Join(", ", allowed)}.");
+            }
+            else if (property.GetMethod?.IsPublic == true && Readable(property) && property.GetValue(value) is { } child)
+                Visit(child, seen);
+        }
+    }
+}

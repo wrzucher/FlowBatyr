@@ -13,7 +13,3 @@ Renders facts already selected by a Focus desk.
 - [Render](projections.reference.md#type-flowbatyr-projections-render) — Renders non-empty inputs in the supplied order, including historical inputs.
 
 - [Projections](projections.reference.md#type-flowbatyr-projections-ctor)
-
-## Models
-
-- [Card](projections.reference.md#type-flowbatyr-card) — A fact rendered for one specialist.

@@ -1,0 +1,13 @@
+# IAiJournal
+
+Receives one record for each model attempt.
+
+[Library API](index.md) · [Reference](iaijournal.reference.md)
+
+## Operations
+
+- [RecordAsync](iaijournal.reference.md#type-flowbatyr-ai-iaijournal-recordasync) — Records the call even when the desk was canceled.
+
+## Models
+
+- [AiCall](iaijournal.reference.md#type-flowbatyr-ai-aicall) — The input, reply and recorded facts of one model attempt.

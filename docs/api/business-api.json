@@ -1,6 +1,386 @@
 {
   "domains": [
     {
+      "name": "AiAnswerException",
+      "node": {
+        "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiAnswerException",
+        "name": "AiAnswerException",
+        "summary": "The model gave two invalid answers.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiAnswerException.#ctor(System.String)",
+            "name": "AiAnswerException",
+            "summary": "The model gave two invalid answers.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "parameters": [
+            {
+              "name": "reason",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "AiServices",
+      "node": {
+        "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiServices",
+        "name": "AiServices",
+        "summary": "Registers model specialists and media on their desks.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr.Ai/AiServices.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiServices.AddAiSpecialist``1(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String,System.String,System.String,Microsoft.Extensions.AI.ChatOptions)",
+            "name": "AddAiSpecialist&lt;T&gt;",
+            "summary": "Asks for a structured decision. The type description supplies the default instruction.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiServices.cs"
+          },
+          "parameters": [
+            {
+              "name": "services",
+              "type": {
+                "name": "IServiceCollection",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "who",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "instruction",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "model",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "options",
+              "type": {
+                "name": "ChatOptions",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "IServiceCollection",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiServices.AddAiSpecialist(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String,FocusBatyr.FactKey{System.String},System.String,System.String,Microsoft.Extensions.AI.ChatOptions)",
+            "name": "AddAiSpecialist",
+            "summary": "Asks for a text decision under the given key.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiServices.cs"
+          },
+          "parameters": [
+            {
+              "name": "services",
+              "type": {
+                "name": "IServiceCollection",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "who",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "fact",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "string",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "instruction",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "model",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "options",
+              "type": {
+                "name": "ChatOptions",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "IServiceCollection",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiServices.AddAiContent``1(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.Func{``0,System.Collections.Generic.IEnumerable{Microsoft.Extensions.AI.AIContent}})",
+            "name": "AddAiContent&lt;T&gt;",
+            "summary": "Adds media to a visible card of type T.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiServices.cs"
+          },
+          "parameters": [
+            {
+              "name": "services",
+              "type": {
+                "name": "IServiceCollection",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "contents",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  },
+                  {
+                    "name": "IEnumerable",
+                    "arguments": [
+                      {
+                        "name": "AIContent",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "IServiceCollection",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "IAiJournal",
+      "node": {
+        "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.IAiJournal",
+        "name": "IAiJournal",
+        "summary": "Receives one record for each model attempt.",
+        "remarks": ""
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.IAiJournal.RecordAsync(FlowBatyr.Ai.AiCall)",
+            "name": "RecordAsync",
+            "summary": "Records the call even when the desk was canceled.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "call",
+              "type": {
+                "name": "AiCall",
+                "modelId": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiCall",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.JournalRequirements.Every_attempt_preserves_its_cards_messages_usage_and_raw_reply",
+                "name": "Every_attempt_preserves_its_cards_messages_usage_and_raw_reply",
+                "summary": "J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the raw answer, the usage, and the duration.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.JournalRequirements.A_provider_failure_and_a_canceled_call_both_leave_evidence",
+                "name": "A_provider_failure_and_a_canceled_call_both_leave_evidence",
+                "summary": "J3. `IAiJournal` receives a failed or canceled call with its problem, and the failure still reaches the caller. Unknown usage is `null`.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "PutAttribute",
+      "node": {
+        "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.PutAttribute",
+        "name": "PutAttribute",
+        "summary": "Records this property as a fact. A null value is skipped.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr.Ai/PutAttribute.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.PutAttribute.#ctor",
+            "name": "PutAttribute",
+            "summary": "Uses the name of the property type.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/PutAttribute.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.PutAttribute.#ctor(System.Type,System.String)",
+            "name": "PutAttribute",
+            "summary": "Uses a static FactKey field. Pass the declaring type and nameof the field.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/PutAttribute.cs"
+          },
+          "parameters": [
+            {
+              "name": "owner",
+              "type": {
+                "name": "Type",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "field",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
       "name": "CasePlan",
       "node": {
         "id": "A:FlowBatyr|T:FlowBatyr.CasePlan",
@@ -462,6 +842,94 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.The_consultant_reads_named_cards_and_records_a_nonempty_reply",
+                "name": "The_consultant_reads_named_cards_and_records_a_nonempty_reply",
+                "summary": "S1. `AddAiSpecialist` with a text fact sends the instruction and the specialist's cards to the model and records the reply as that fact.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.The_offer_description_and_schema_produce_a_typed_offer",
+                "name": "The_offer_description_and_schema_produce_a_typed_offer",
+                "summary": "S2. `AddAiSpecialist<T>` requests an answer by the schema of `T` and records it as the fact `T`. The instruction defaults to the type's `[Description]`.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.The_whole_review_is_checked_before_any_marked_property_is_written",
+                "name": "The_whole_review_is_checked_before_any_marked_property_is_written",
+                "summary": "S3. With `[Put]` on properties of `T`, `AddAiSpecialist<T>` records each marked non-null property as its own fact and does not record `T`.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.The_nested_shortlist_schema_follows_the_current_catalog_keys",
+                "name": "The_nested_shortlist_schema_follows_the_current_catalog_keys",
+                "summary": "S4. `AddAiSpecialist<T>` puts the current values of an `[OneOf]` source into the schema, at any depth of the answer.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.The_consultant_gets_one_correction_with_the_bad_value_and_allowed_codes",
+                "name": "The_consultant_gets_one_correction_with_the_bad_value_and_allowed_codes",
+                "summary": "S5. `AddAiSpecialist<T>` returns an invalid answer to the model once with the reason. Nothing is recorded before an answer is valid.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.Two_invalid_offers_leave_the_desk_without_a_decision",
+                "name": "Two_invalid_offers_leave_the_desk_without_a_decision",
+                "summary": "S6. A second invalid answer throws `AiAnswerException` with the reason and records nothing.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.A_discount_above_the_price_is_returned_to_the_consultant",
+                "name": "A_discount_above_the_price_is_returned_to_the_consultant",
+                "summary": "S7. `AddAiSpecialist<T>` treats a failed `IValidatableObject` rule of `T` as an invalid answer, so a rule over several properties reaches the model as a reason.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.Only_the_named_model_can_answer_for_the_dealer",
+                "name": "Only_the_named_model_can_answer_for_the_dealer",
+                "summary": "S8. `AddAiSpecialist` uses the `IChatClient` registered under the model name. An absent name throws, and no other model is called.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.The_buyers_audio_travels_with_its_card",
+                "name": "The_buyers_audio_travels_with_its_card",
+                "summary": "S9. `AddAiContent<T>` sends the contents of a fact, such as audio or an image, to the model together with its card.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.A_late_model_reply_cannot_escape_the_canceled_desk",
+                "name": "A_late_model_reply_cannot_escape_the_canceled_desk",
+                "summary": "S10. Cancellation of the desk reaches the model call, and a late answer records nothing.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.Only_projected_words_and_visible_media_reach_the_consultant",
+                "name": "Only_projected_words_and_visible_media_reach_the_consultant",
+                "summary": "S11. `AddAiSpecialist` reads its cards through the registered `Projections`.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.The_dealer_seats_each_specialist_at_a_fresh_desk_in_plan_order",
                 "name": "The_dealer_seats_each_specialist_at_a_fresh_desk_in_plan_order",
                 "summary": "P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled.",
@@ -797,6 +1265,14 @@
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.The_caller_cancels_the_watch_but_closing_the_conversation_ends_it_normally",
                 "name": "The_caller_cancels_the_watch_but_closing_the_conversation_ends_it_normally",
                 "summary": "K7. Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.The_clerk_resumes_when_the_missing_stock_arrives",
+                "name": "The_clerk_resumes_when_the_missing_stock_arrives",
+                "summary": "K8. `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way.",
                 "remarks": ""
               }
             }
@@ -1162,6 +1638,200 @@
     }
   ],
   "models": [
+    {
+      "node": {
+        "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiCall",
+        "name": "AiCall",
+        "summary": "The input, reply and recorded facts of one model attempt.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Who",
+            "name": "Who",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Model",
+            "name": "Model",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Cards",
+            "name": "Cards",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "Card",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.Card",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Messages",
+            "name": "Messages",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "ChatMessage",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Attempt",
+            "name": "Attempt",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Answer",
+            "name": "Answer",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Usage",
+            "name": "Usage",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "UsageDetails",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Duration",
+            "name": "Duration",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "TimeSpan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Problem",
+            "name": "Problem",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Decisions",
+            "name": "Decisions",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "Fact",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false,
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.JournalRequirements.Only_an_accepted_review_lists_the_versions_it_recorded",
+                "name": "Only_an_accepted_review_lists_the_versions_it_recorded",
+                "summary": "J2. `AiCall.Decisions` lists the facts recorded from an accepted answer. `AiCall.Problem` holds the reason of a rejected one.",
+                "remarks": ""
+              }
+            }
+          ]
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
     {
       "node": {
         "id": "A:FlowBatyr|T:FlowBatyr.Card",
