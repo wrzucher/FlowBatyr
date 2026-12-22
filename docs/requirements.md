@@ -26,11 +26,13 @@ CasePlan
     CasePlan When<T>(condition)
     CasePlan When<T>(fact, condition)
     CasePlan Returns(count)
+    CasePlan Require<T>(condition)
+    CasePlan Require<T>(fact, condition)
 Flow
     FlowResult RunAsync(plan, scope, progress?, ct?)
     KeepAsync(plan, scope, progress?, ct?)
 FlowResult
-    FlowState State                             Settled, Waiting, ReturnsSpent
+    FlowState State                             Settled, Waiting, ReturnsSpent, Rejected
     IReadOnlyList<FlowStep> StoppedAt           who and which fact the plan stopped at, in plan order
     bool Settled
 FlowStep                                        what IProgress<FlowStep> receives
@@ -106,6 +108,8 @@ Limits of the promise
 - **R7.** An old remark that the current answer has already seen causes no further return.
 - **R8.** Returns spent before the scope was reopened still count. `Flow.RunAsync` finds them in the recorded history when the remark was based on the decision it returned.
 - **R9.** An `OperationCanceledException` thrown by a specialist whose desk was not canceled is a failure of that specialist, and nobody is seated again because of it.
+- **R10.** `CasePlan.Require` names the value a decision must have for the plan to settle. When nothing is left to do and the value is different, `Flow.RunAsync` returns `Rejected` with that step in `FlowResult.StoppedAt`, even if the rejected answer was written or edited outside the plan.
+- **R11.** A step switched off by `CasePlan.When` is not checked by its `CasePlan.Require`. `ReturnsSpent` and `Waiting` win over `Rejected`.
 
 ## W. Waiting for a person or a long job
 
@@ -154,6 +158,7 @@ Limits of the promise
 - **S9.** `AddAiContent<T>` sends the contents of a fact, such as audio or an image, to the model together with its card.
 - **S10.** Cancellation of the desk reaches the model call, and a late answer records nothing.
 - **S11.** `AddAiSpecialist` reads its cards through the registered `Projections`.
+- **S12.** `AddAiSpecialist<T>` ignores a field that `T` does not have. A missing required field is an invalid answer.
 
 ## J. Journal of model calls
 
@@ -175,3 +180,5 @@ Limits of the promise
 - **F10.** The text of a `FlowFile` is an input of every AI decision made from it. Reading that text again with `Fact.BasedOn` renders the desk as the author saw it, after the file has changed.
 - **F11.** The words of the format can be written in English or in Russian.
 - **F12.** Two `FlowFile` plans with the same names of specialists and facts run at the same time without affecting each other.
+- **F13.** Steps of one row in a `FlowFile` can each have their own conditions, so a specialist chooses which of the others gather at once.
+- **F14.** A `FlowFile` step can name the option its fact must have for the plan to settle.
