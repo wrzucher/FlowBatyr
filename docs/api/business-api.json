@@ -1,0 +1,1301 @@
+{
+  "domains": [
+    {
+      "name": "CasePlan",
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.CasePlan",
+        "name": "CasePlan",
+        "summary": "An ordered set of decisions to make on a scope.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.Decide``1(System.String)",
+            "name": "Decide&lt;T&gt;",
+            "summary": "Assigns the fact named after T to a registered specialist.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+          },
+          "parameters": [
+            {
+              "name": "who",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.Two_specialists_cannot_own_the_same_fact",
+                "name": "Two_specialists_cannot_own_the_same_fact",
+                "summary": "P12. `CasePlan.Decide` rejects a second step for the same fact, so every fact has one place in the plan.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.Decide(FocusBatyr.FactKey,System.String,System.Func{System.IServiceProvider,FocusBatyr.ISpecialist})",
+            "name": "Decide",
+            "summary": "Assigns a named fact, optionally supplying its specialist with the plan.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "FactKey",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "who",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "specialist",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "IServiceProvider",
+                    "arguments": [],
+                    "suffix": ""
+                  },
+                  {
+                    "name": "ISpecialist",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "?"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.Two_specialists_cannot_own_the_same_fact",
+                "name": "Two_specialists_cannot_own_the_same_fact",
+                "summary": "P12. `CasePlan.Decide` rejects a second step for the same fact, so every fact has one place in the plan.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.When``1(System.Func{``0,System.Boolean})",
+            "name": "When&lt;T&gt;",
+            "summary": "Requires a matching value of the fact named after T.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+          },
+          "parameters": [
+            {
+              "name": "condition",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  },
+                  {
+                    "name": "bool",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.Absent_empty_and_nonmatching_conditions_skip_the_consultant",
+                "name": "Absent_empty_and_nonmatching_conditions_skip_the_consultant",
+                "summary": "P4. `CasePlan.When` skips a step while its condition does not hold. An absent fact and a `null` value do not satisfy a condition.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.The_named_topic_selects_the_consultant",
+                "name": "The_named_topic_selects_the_consultant",
+                "summary": "P6. `CasePlan.When` with a `FactKey<T>` reads the named fact.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.When``1(FocusBatyr.FactKey{``0},System.Func{``0,System.Boolean})",
+            "name": "When&lt;T&gt;",
+            "summary": "Requires a matching non-null value of the named fact.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "condition",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  },
+                  {
+                    "name": "bool",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.Absent_empty_and_nonmatching_conditions_skip_the_consultant",
+                "name": "Absent_empty_and_nonmatching_conditions_skip_the_consultant",
+                "summary": "P4. `CasePlan.When` skips a step while its condition does not hold. An absent fact and a `null` value do not satisfy a condition.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.The_named_topic_selects_the_consultant",
+                "name": "The_named_topic_selects_the_consultant",
+                "summary": "P6. `CasePlan.When` with a `FactKey<T>` reads the named fact.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.Returns(System.Int32)",
+            "name": "Returns",
+            "summary": "Allows this many revisions before the next refresh.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+          },
+          "parameters": [
+            {
+              "name": "count",
+              "type": {
+                "name": "int",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.#ctor",
+            "name": "CasePlan",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "Flow",
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.Flow",
+        "name": "Flow",
+        "summary": "Seats specialists for missing or outdated decisions.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/Flow.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.Flow.#ctor(System.IServiceProvider)",
+            "name": "Flow",
+            "summary": "Seats specialists for missing or outdated decisions.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/Flow.cs"
+          },
+          "parameters": [
+            {
+              "name": "services",
+              "type": {
+                "name": "IServiceProvider",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.Flow.RunAsync(FlowBatyr.CasePlan,FocusBatyr.Scope,System.IProgress{FlowBatyr.FlowStep},System.Threading.CancellationToken)",
+            "name": "RunAsync",
+            "summary": "Runs until the plan settles, waits for a decision or spends its returns.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/Flow.cs"
+          },
+          "parameters": [
+            {
+              "name": "plan",
+              "type": {
+                "name": "CasePlan",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "scope",
+              "type": {
+                "name": "Scope",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "progress",
+              "type": {
+                "name": "IProgress",
+                "arguments": [
+                  {
+                    "name": "FlowStep",
+                    "modelId": "A:FlowBatyr|T:FlowBatyr.FlowStep",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "FlowResult",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.FlowResult",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.The_dealer_seats_each_specialist_at_a_fresh_desk_in_plan_order",
+                "name": "The_dealer_seats_each_specialist_at_a_fresh_desk_in_plan_order",
+                "summary": "P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.A_second_run_seats_nobody_for_a_current_offer",
+                "name": "A_second_run_seats_nobody_for_a_current_offer",
+                "summary": "P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.An_explicitly_empty_answer_is_a_decision",
+                "name": "An_explicitly_empty_answer_is_a_decision",
+                "summary": "P3. `Flow.RunAsync` treats a recorded `null` as a decision.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.Escalation_settles_the_plan_without_a_draft_or_verdict",
+                "name": "Escalation_settles_the_plan_without_a_draft_or_verdict",
+                "summary": "P7. `Flow.RunAsync` settles a plan whose remaining steps are switched off by `CasePlan.When`, leaving their facts absent.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.A_plan_supplied_writer_takes_precedence_and_the_registered_reviewer_follows",
+                "name": "A_plan_supplied_writer_takes_precedence_and_the_registered_reviewer_follows",
+                "summary": "P8. `Flow.RunAsync` seats the specialist supplied to `CasePlan.Decide` with the plan, and otherwise the keyed `ISpecialist` registered under the step's name.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.A_missing_reviewer_is_named_before_the_first_offer_is_written",
+                "name": "A_missing_reviewer_is_named_before_the_first_offer_is_written",
+                "summary": "P9. `Flow.RunAsync` throws before seating anybody when a specialist of the plan is not registered. The message names the specialist and the fact.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.One_plan_serves_two_buyers_at_the_same_time",
+                "name": "One_plan_serves_two_buyers_at_the_same_time",
+                "summary": "P10. One `CasePlan` can run on many scopes at the same time.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.A_reopened_review_resumes_after_the_last_finished_decision",
+                "name": "A_reopened_review_resumes_after_the_last_finished_decision",
+                "summary": "P11. `Flow.RunAsync` on a reopened scope continues from the recorded decisions, so a run interrupted by a failure or a restart does not repeat finished steps.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProgressRequirements.Caller_cancellation_reaches_the_active_desk",
+                "name": "Caller_cancellation_reaches_the_active_desk",
+                "summary": "C1. Canceling the caller's token cancels the desks of everyone seated by `Flow.RunAsync`, and the call throws `OperationCanceledException`.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProgressRequirements.Closing_the_turn_prevents_a_late_offer",
+                "name": "Closing_the_turn_prevents_a_late_offer",
+                "summary": "C2. Canceling the scope ends `Flow.RunAsync` with `OperationCanceledException`, and nothing is recorded after it.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProgressRequirements.The_screen_receives_the_assignment_before_work_and_the_outcome_afterwards",
+                "name": "The_screen_receives_the_assignment_before_work_and_the_outcome_afterwards",
+                "summary": "C3. `Flow.RunAsync` reports each seat to `IProgress<FlowStep>` before the specialist starts and after the specialist finishes, with the fact, the name, and the outcome.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ReturnRequirements.A_reviewers_remark_becomes_an_input_of_the_revised_answer",
+                "name": "A_reviewers_remark_becomes_an_input_of_the_revised_answer",
+                "summary": "R1. When a later step records a fact that an earlier decision has not seen, `Flow.RunAsync` seats the earlier author again. The new decision is based on that fact.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ReturnRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ReturnRequirements.The_last_rejected_draft_and_remark_survive_exhaustion",
+                "name": "The_last_rejected_draft_and_remark_survive_exhaustion",
+                "summary": "R2. After the number of returns allowed by `CasePlan.Returns`, `Flow.RunAsync` stops with `ReturnsSpent` and names the step in `FlowResult.StoppedAt`. The last decision and the last remark stay recorded.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ReturnRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ReturnRequirements.No_revision_is_allowed_by_default",
+                "name": "No_revision_is_allowed_by_default",
+                "summary": "R3. A step without `CasePlan.Returns` allows no return, so a plan that never agrees always ends.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ReturnRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ReturnRequirements.A_new_customer_request_resets_the_allowance_even_with_a_remark",
+                "name": "A_new_customer_request_resets_the_allowance_even_with_a_remark",
+                "summary": "R4. A change made outside the plan or in an earlier row refreshes a decision without spending a return, and starts the count of that step again, even when a remark arrives together with it.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ReturnRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ReturnRequirements.An_input_change_interrupts_the_draft_without_spending_a_return",
+                "name": "An_input_change_interrupts_the_draft_without_spending_a_return",
+                "summary": "R5. When an input changes while a specialist works, `Flow.RunAsync` seats the specialist again with the new input. The interrupted seat records nothing and spends no return.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ReturnRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ReturnRequirements.An_edit_with_identical_text_still_needs_a_new_verdict",
+                "name": "An_edit_with_identical_text_still_needs_a_new_verdict",
+                "summary": "R6. A verdict recorded for an earlier version of an answer does not settle the plan: `Flow.RunAsync` has the current version checked before it returns `Settled`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ReturnRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ReturnRequirements.A_remark_already_read_by_the_consultant_does_not_return_the_offer",
+                "name": "A_remark_already_read_by_the_consultant_does_not_return_the_offer",
+                "summary": "R7. An old remark that the current answer has already seen causes no further return.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ReturnRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ReturnRequirements.A_late_rejection_after_reopening_cannot_grant_another_revision",
+                "name": "A_late_rejection_after_reopening_cannot_grant_another_revision",
+                "summary": "R8. Returns spent before the scope was reopened still count. `Flow.RunAsync` finds them in the recorded history when the remark was based on the decision it returned.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ReturnRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ReturnRequirements.An_unrelated_cancellation_fails_the_seat_without_retry",
+                "name": "An_unrelated_cancellation_fails_the_seat_without_retry",
+                "summary": "R9. An `OperationCanceledException` thrown by a specialist whose desk was not canceled is a failure of that specialist, and nobody is seated again because of it.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ReturnRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.WaitingRequirements.An_unfinished_quote_names_its_writer_and_blocks_review",
+                "name": "An_unfinished_quote_names_its_writer_and_blocks_review",
+                "summary": "W1. When a specialist finishes without recording the step's fact, `Flow.RunAsync` returns `Waiting` with the fact and the specialist in `FlowResult.StoppedAt`. Later rows are not seated.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/WaitingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.WaitingRequirements.A_person_can_approve_the_displayed_version_after_reopening_and_release_the_next_step",
+                "name": "A_person_can_approve_the_displayed_version_after_reopening_and_release_the_next_step",
+                "summary": "W2. `AddPerson` registers a specialist who decides later at their own desk. After the decision is recorded, `Flow.RunAsync` continues with the next row.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/WaitingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.WaitingRequirements.A_human_replaces_the_model_at_the_same_review_desk",
+                "name": "A_human_replaces_the_model_at_the_same_review_desk",
+                "summary": "W3. Replacing a model with a person under the same name changes neither the plan nor the other specialists.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/WaitingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.WaitingRequirements.A_changed_offer_waits_for_the_person_and_preserves_the_old_verdict",
+                "name": "A_changed_offer_waits_for_the_person_and_preserves_the_old_verdict",
+                "summary": "W4. When the inputs of a person's decision change, `Flow.RunAsync` returns `Waiting` for a new decision and keeps the old one recorded.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/WaitingRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "FlowBatyrServiceCollectionExtensions",
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FlowBatyrServiceCollectionExtensions",
+        "name": "FlowBatyrServiceCollectionExtensions",
+        "summary": "Registers the plan runner and its specialists.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowBatyrServiceCollectionExtensions.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.FlowBatyrServiceCollectionExtensions.AddFlowBatyr(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.Action{FlowBatyr.Projections})",
+            "name": "AddFlowBatyr",
+            "summary": "Registers a runner and shared card definitions.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowBatyrServiceCollectionExtensions.cs"
+          },
+          "parameters": [
+            {
+              "name": "services",
+              "type": {
+                "name": "IServiceCollection",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "projections",
+              "type": {
+                "name": "Action",
+                "arguments": [
+                  {
+                    "name": "Projections",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "?"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "IServiceCollection",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.FlowBatyrServiceCollectionExtensions.AddPerson(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String)",
+            "name": "AddPerson",
+            "summary": "Reserves the decision for a person who writes at a separate desk.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowBatyrServiceCollectionExtensions.cs"
+          },
+          "parameters": [
+            {
+              "name": "services",
+              "type": {
+                "name": "IServiceCollection",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "who",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "IServiceCollection",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "Projections",
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.Projections",
+        "name": "Projections",
+        "summary": "Renders facts already selected by a Focus desk.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/Projections.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.Projections.Show``1(System.String,System.Func{``0,System.String})",
+            "name": "Show&lt;T&gt;",
+            "summary": "Sets the words for a fact named after T.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/Projections.cs"
+          },
+          "parameters": [
+            {
+              "name": "who",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "card",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  },
+                  {
+                    "name": "string",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Projections",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.A_second_wording_for_one_fact_and_one_employee_is_rejected",
+                "name": "A_second_wording_for_one_fact_and_one_employee_is_rejected",
+                "summary": "V6. `Projections.Show` rejects a second projection of the same fact for the same specialist.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProjectionRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.Projections.Show``1(FocusBatyr.FactKey{``0},System.String,System.Func{``0,System.String})",
+            "name": "Show&lt;T&gt;",
+            "summary": "Sets the words for a named fact. Returning null hides its card.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/Projections.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "who",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "card",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  },
+                  {
+                    "name": "string",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Projections",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.A_second_wording_for_one_fact_and_one_employee_is_rejected",
+                "name": "A_second_wording_for_one_fact_and_one_employee_is_rejected",
+                "summary": "V6. `Projections.Show` rejects a second projection of the same fact for the same specialist.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProjectionRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.Projections.Render(System.String,System.Collections.Generic.IEnumerable{FocusBatyr.Fact})",
+            "name": "Render",
+            "summary": "Renders non-empty inputs in the supplied order, including historical inputs.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/Projections.cs"
+          },
+          "parameters": [
+            {
+              "name": "who",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "facts",
+              "type": {
+                "name": "IEnumerable",
+                "arguments": [
+                  {
+                    "name": "Fact",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "Card",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.Card",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.The_same_request_has_different_words_for_sales_and_review",
+                "name": "The_same_request_has_different_words_for_sales_and_review",
+                "summary": "V1. `Projections.Render` gives each specialist their own words for the same fact.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProjectionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.A_projection_can_hide_a_card",
+                "name": "A_projection_can_hide_a_card",
+                "summary": "V2. `Projections.Render` leaves out a card whose projection returns `null`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProjectionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.An_unconfigured_card_shows_the_fact_name_and_value",
+                "name": "An_unconfigured_card_shows_the_fact_name_and_value",
+                "summary": "V3. `Projections.Render` shows a fact without a projection as its name and its value.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProjectionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.Each_message_keeps_its_place_on_the_desk",
+                "name": "Each_message_keeps_its_place_on_the_desk",
+                "summary": "V4. `Projections.Render` keeps the order of the facts it is given and renders each item of an accumulating fact as its own card.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProjectionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.Historical_cards_show_the_request_the_consultant_read",
+                "name": "Historical_cards_show_the_request_the_consultant_read",
+                "summary": "V5. `Projections.Render` over `Fact.BasedOn` shows what the author read, after the facts have changed.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProjectionRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.Projections.#ctor",
+            "name": "Projections",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/Projections.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    }
+  ],
+  "models": [
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.Card",
+        "name": "Card",
+        "summary": "A fact rendered for one specialist.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/Projections.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.Card.Fact",
+            "name": "Fact",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/Projections.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.Card.Text",
+            "name": "Text",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/Projections.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FlowResult",
+        "name": "FlowResult",
+        "summary": "The outcome and the steps preventing settlement, in plan order.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowResult.State",
+            "name": "State",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "FlowState",
+            "modelId": "A:FlowBatyr|T:FlowBatyr.FlowState",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowResult.StoppedAt",
+            "name": "StoppedAt",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "FlowStep",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.FlowStep",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowResult.Settled",
+            "name": "Settled",
+            "summary": "Whether every applicable decision is current.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "bool",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": true
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FlowState",
+        "name": "FlowState",
+        "summary": "The reason a run ended.",
+        "remarks": ""
+      },
+      "isEnum": true,
+      "properties": [],
+      "methods": [],
+      "values": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|F:FlowBatyr.FlowState.Settled",
+            "name": "Settled",
+            "summary": "All applicable decisions are current.",
+            "remarks": ""
+          },
+          "value": "0"
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|F:FlowBatyr.FlowState.Waiting",
+            "name": "Waiting",
+            "summary": "A decision is due later.",
+            "remarks": ""
+          },
+          "value": "1"
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|F:FlowBatyr.FlowState.ReturnsSpent",
+            "name": "ReturnsSpent",
+            "summary": "A revision would exceed its allowance.",
+            "remarks": ""
+          },
+          "value": "2"
+        }
+      ],
+      "isRecord": false
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FlowStep",
+        "name": "FlowStep",
+        "summary": "A seat and the changed inputs that prompted it.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowStep.Fact",
+            "name": "Fact",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowStep.Who",
+            "name": "Who",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowStep.State",
+            "name": "State",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "FlowStepState",
+            "modelId": "A:FlowBatyr|T:FlowBatyr.FlowStepState",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowStep.Returns",
+            "name": "Returns",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowStep.Because",
+            "name": "Because",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false,
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProgressRequirements.Each_revision_reports_the_new_remark_and_the_spent_allowance",
+                "name": "Each_revision_reports_the_new_remark_and_the_spent_allowance",
+                "summary": "C4. `FlowStep.Because` names the unseen facts that caused a repeated seat, and `FlowStep.Returns` counts the returns spent by the step.",
+                "remarks": ""
+              }
+            }
+          ]
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FlowStepState",
+        "name": "FlowStepState",
+        "summary": "The stage of a specialist's seat.",
+        "remarks": ""
+      },
+      "isEnum": true,
+      "properties": [],
+      "methods": [],
+      "values": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|F:FlowBatyr.FlowStepState.Seated",
+            "name": "Seated",
+            "summary": "The specialist is about to start.",
+            "remarks": ""
+          },
+          "value": "0"
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|F:FlowBatyr.FlowStepState.Decided",
+            "name": "Decided",
+            "summary": "A decision was recorded.",
+            "remarks": ""
+          },
+          "value": "1"
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|F:FlowBatyr.FlowStepState.Waiting",
+            "name": "Waiting",
+            "summary": "The specialist left the decision open.",
+            "remarks": ""
+          },
+          "value": "2"
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|F:FlowBatyr.FlowStepState.Interrupted",
+            "name": "Interrupted",
+            "summary": "The desk was canceled.",
+            "remarks": ""
+          },
+          "value": "3"
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|F:FlowBatyr.FlowStepState.Failed",
+            "name": "Failed",
+            "summary": "The specialist failed.",
+            "remarks": ""
+          },
+          "value": "4"
+        }
+      ],
+      "isRecord": false
+    }
+  ],
+  "connections": []
+}

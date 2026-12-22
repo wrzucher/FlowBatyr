@@ -1,0 +1,120 @@
+# CasePlan reference
+
+[Library API](index.md) · [Overview](caseplan.md)
+
+## Operations
+
+<a id="type-flowbatyr-caseplan"></a>
+
+### CasePlan
+
+[Source](../../src/FlowBatyr/CasePlan.cs)
+
+An ordered set of decisions to make on a scope.
+
+<a id="type-flowbatyr-caseplan-decide-4e09a8f5"></a>
+
+#### Decide&lt;T&gt;
+
+Assigns the fact named after T to a registered specialist.
+
+[Source](../../src/FlowBatyr/CasePlan.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| who | string |
+
+**Returns:** CasePlan
+
+**Requirements**
+
+- P12. `CasePlan.Decide` rejects a second step for the same fact, so every fact has one place in the plan. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+
+<a id="type-flowbatyr-caseplan-decide-2fbdeba5"></a>
+
+#### Decide
+
+Assigns a named fact, optionally supplying its specialist with the plan.
+
+[Source](../../src/FlowBatyr/CasePlan.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| fact | FactKey |
+| who | string |
+| specialist | Func&lt;IServiceProvider, ISpecialist&gt;? |
+
+**Returns:** CasePlan
+
+**Requirements**
+
+- P12. `CasePlan.Decide` rejects a second step for the same fact, so every fact has one place in the plan. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+
+<a id="type-flowbatyr-caseplan-when-989c6a37"></a>
+
+#### When&lt;T&gt;
+
+Requires a matching value of the fact named after T.
+
+[Source](../../src/FlowBatyr/CasePlan.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| condition | Func&lt;T?, bool&gt; |
+
+**Returns:** CasePlan
+
+**Requirements**
+
+- P4. `CasePlan.When` skips a step while its condition does not hold. An absent fact and a `null` value do not satisfy a condition. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+- P6. `CasePlan.When` with a `FactKey<T>` reads the named fact. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+
+<a id="type-flowbatyr-caseplan-when-e9bab7b2"></a>
+
+#### When&lt;T&gt;
+
+Requires a matching non-null value of the named fact.
+
+[Source](../../src/FlowBatyr/CasePlan.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| fact | FactKey&lt;T?&gt; |
+| condition | Func&lt;T?, bool&gt; |
+
+**Returns:** CasePlan
+
+**Requirements**
+
+- P4. `CasePlan.When` skips a step while its condition does not hold. An absent fact and a `null` value do not satisfy a condition. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+- P6. `CasePlan.When` with a `FactKey<T>` reads the named fact. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+
+<a id="type-flowbatyr-caseplan-returns"></a>
+
+#### Returns
+
+Allows this many revisions before the next refresh.
+
+[Source](../../src/FlowBatyr/CasePlan.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| count | int |
+
+**Returns:** CasePlan
+
+<a id="type-flowbatyr-caseplan-ctor"></a>
+
+#### CasePlan
+
+[Source](../../src/FlowBatyr/CasePlan.cs)

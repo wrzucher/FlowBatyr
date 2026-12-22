@@ -8,4 +8,4 @@ Djay this Flow, Batyr!
 
 ## Status
 
-There is no code yet. FlowBatyr will decide who works next and seat them at a [FocusBatyr](https://github.com/wrzucher/FocusBatyr) desk.
+FlowBatyr runs sequential decisions at [FocusBatyr](https://github.com/wrzucher/FocusBatyr) desks. It supports conditions, bounded returns, waiting for a person, progress reports and role-specific cards. See the [current API](docs/api/index.md) and the [full requirements](docs/requirements.md).
