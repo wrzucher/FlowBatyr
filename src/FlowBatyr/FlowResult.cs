@@ -29,7 +29,8 @@ public enum FlowStepState
 /// <summary>A seat and the changed inputs that prompted it.</summary>
 public sealed record FlowStep(string Fact, string Who, FlowStepState State, int Returns, IReadOnlyList<string> Because);
 
-/// <summary>The outcome and the steps preventing settlement, in plan order.</summary>
+/// <summary>Lists the steps that stopped the run in plan order.</summary>
+/// <remarks>A step out of returns shows Decided because its last decision still stands.</remarks>
 public sealed record FlowResult(FlowState State, IReadOnlyList<FlowStep> StoppedAt)
 {
     /// <summary>Whether every applicable decision is current.</summary>

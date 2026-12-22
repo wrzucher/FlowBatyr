@@ -6,6 +6,8 @@ An ordered set of decisions to make on a scope.
 
 ## Operations
 
+- [AtOnce](caseplan.reference.md#type-flowbatyr-caseplan-atonce) — Groups independent decisions. Each specialist writes at their own desk.
+
 - [Decide&lt;T&gt;](caseplan.reference.md#type-flowbatyr-caseplan-decide-4e09a8f5) — Assigns the fact named after T to a registered specialist.
 
 - [Decide](caseplan.reference.md#type-flowbatyr-caseplan-decide-2fbdeba5) — Assigns a named fact, optionally supplying its specialist with the plan.
@@ -14,6 +16,6 @@ An ordered set of decisions to make on a scope.
 
 - [When&lt;T&gt;](caseplan.reference.md#type-flowbatyr-caseplan-when-e9bab7b2) — Requires a matching non-null value of the named fact.
 
-- [Returns](caseplan.reference.md#type-flowbatyr-caseplan-returns) — Allows this many revisions before the next refresh.
+- [Returns](caseplan.reference.md#type-flowbatyr-caseplan-returns) — Gives each step in the last row its own revision limit.
 
 - [CasePlan](caseplan.reference.md#type-flowbatyr-caseplan-ctor)

@@ -12,6 +12,49 @@
       "operations": [
         {
           "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.AtOnce(System.Action{FlowBatyr.CasePlan})",
+            "name": "AtOnce",
+            "summary": "Groups independent decisions. Each specialist writes at their own desk.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+          },
+          "parameters": [
+            {
+              "name": "steps",
+              "type": {
+                "name": "Action",
+                "arguments": [
+                  {
+                    "name": "CasePlan",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RowRequirements.Both_desks_start_together_and_review_waits_for_the_last_one",
+                "name": "Both_desks_start_together_and_review_waits_for_the_last_one",
+                "summary": "A1. `CasePlan.AtOnce` seats the unsettled steps of its row together, and the next row starts after all of them have finished.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.Decide``1(System.String)",
             "name": "Decide&lt;T&gt;",
             "summary": "Assigns the fact named after T to a registered specialist.",
@@ -169,6 +212,14 @@
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
               }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RowRequirements.Row_conditions_and_return_limits_apply_to_each_employee_independently",
+                "name": "Row_conditions_and_return_limits_apply_to_each_employee_independently",
+                "summary": "P5. `CasePlan.When` and `CasePlan.Returns` after `AtOnce` apply to every step of that row, and each step counts its own returns. Several conditions on a step must all hold.",
+                "remarks": ""
+              }
             }
           ],
           "raises": []
@@ -242,6 +293,14 @@
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
               }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RowRequirements.Row_conditions_and_return_limits_apply_to_each_employee_independently",
+                "name": "Row_conditions_and_return_limits_apply_to_each_employee_independently",
+                "summary": "P5. `CasePlan.When` and `CasePlan.Returns` after `AtOnce` apply to every step of that row, and each step counts its own returns. Several conditions on a step must all hold.",
+                "remarks": ""
+              }
             }
           ],
           "raises": []
@@ -250,7 +309,7 @@
           "node": {
             "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.Returns(System.Int32)",
             "name": "Returns",
-            "summary": "Allows this many revisions before the next refresh.",
+            "summary": "Gives each step in the last row its own revision limit.",
             "remarks": "",
             "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
           },
@@ -338,8 +397,8 @@
           "node": {
             "id": "A:FlowBatyr|M:FlowBatyr.Flow.RunAsync(FlowBatyr.CasePlan,FocusBatyr.Scope,System.IProgress{FlowBatyr.FlowStep},System.Threading.CancellationToken)",
             "name": "RunAsync",
-            "summary": "Runs until the plan settles, waits for a decision or spends its returns.",
-            "remarks": "",
+            "summary": "Runs until the plan settles, waits or spends its returns.",
+            "remarks": "The caller must run only one plan at a time on a scope.",
             "sourceFile": "../../src/FlowBatyr/Flow.cs"
           },
           "parameters": [
@@ -580,6 +639,14 @@
             },
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RowRequirements.A_failed_quote_reaches_the_caller_only_after_the_inspection_is_saved",
+                "name": "A_failed_quote_reaches_the_caller_only_after_the_inspection_is_saved",
+                "summary": "A2. After one specialist of an `AtOnce` row fails, `Flow.RunAsync` lets the others finish, keeps their decisions, and throws the failure.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.WaitingRequirements.An_unfinished_quote_names_its_writer_and_blocks_review",
                 "name": "An_unfinished_quote_names_its_writer_and_blocks_review",
                 "summary": "W1. When a specialist finishes without recording the step's fact, `Flow.RunAsync` returns `Waiting` with the fact and the specialist in `FlowResult.StoppedAt`. Later rows are not seated.",
@@ -612,6 +679,125 @@
                 "summary": "W4. When the inputs of a person's decision change, `Flow.RunAsync` returns `Waiting` for a new decision and keeps the old one recorded.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/WaitingRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.Flow.KeepAsync(FlowBatyr.CasePlan,FocusBatyr.Scope,System.IProgress{FlowBatyr.FlowStep},System.Threading.CancellationToken)",
+            "name": "KeepAsync",
+            "summary": "Keeps decisions current until the caller or the scope cancels.",
+            "remarks": "Use one runner per scope. Scope cancellation ends the watch normally.",
+            "sourceFile": "../../src/FlowBatyr/Flow.cs"
+          },
+          "parameters": [
+            {
+              "name": "plan",
+              "type": {
+                "name": "CasePlan",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "scope",
+              "type": {
+                "name": "Scope",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "progress",
+              "type": {
+                "name": "IProgress",
+                "arguments": [
+                  {
+                    "name": "FlowStep",
+                    "modelId": "A:FlowBatyr|T:FlowBatyr.FlowStep",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.Live_quotes_follow_the_buyer_and_release_old_desks",
+                "name": "Live_quotes_follow_the_buyer_and_release_old_desks",
+                "summary": "K1. `Flow.KeepAsync` settles the plan and refreshes it after each change made outside the plan, until its token or its scope is canceled.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.Only_the_consultant_reacts_to_a_changed_request",
+                "name": "Only_the_consultant_reacts_to_a_changed_request",
+                "summary": "K2. `Flow.KeepAsync` seats only the specialists affected by a change. A write that is on nobody's desk seats nobody.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.An_exhausted_quote_stays_stopped_until_the_buyer_changes_it",
+                "name": "An_exhausted_quote_stays_stopped_until_the_buyer_changes_it",
+                "summary": "K3. `Flow.KeepAsync` whose plan spent its returns seats nobody until a change arrives from outside the plan.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.A_persons_first_null_decision_releases_the_row_even_without_readers",
+                "name": "A_persons_first_null_decision_releases_the_row_even_without_readers",
+                "summary": "K4. `Flow.KeepAsync` continues when the decision it waits for is recorded, even if no other specialist sees that fact.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.A_change_after_the_first_condition_was_read_is_pending_for_the_next_pass",
+                "name": "A_change_after_the_first_condition_was_read_is_pending_for_the_next_pass",
+                "summary": "K5. `Flow.KeepAsync` takes into account the latest state of every change that arrives while the plan runs.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.The_host_restarts_a_failed_review_without_repeating_the_draft",
+                "name": "The_host_restarts_a_failed_review_without_repeating_the_draft",
+                "summary": "K6. `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.The_caller_cancels_the_watch_but_closing_the_conversation_ends_it_normally",
+                "name": "The_caller_cancels_the_watch_but_closing_the_conversation_ends_it_normally",
+                "summary": "K7. Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally.",
+                "remarks": ""
               }
             }
           ],
@@ -1025,8 +1211,8 @@
       "node": {
         "id": "A:FlowBatyr|T:FlowBatyr.FlowResult",
         "name": "FlowResult",
-        "summary": "The outcome and the steps preventing settlement, in plan order.",
-        "remarks": "",
+        "summary": "Lists the steps that stopped the run in plan order.",
+        "remarks": "A step out of returns shows Decided because its last decision still stands.",
         "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
       },
       "isEnum": false,

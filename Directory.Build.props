@@ -7,6 +7,10 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>false</IsPackable>
     <Version>0.1.0</Version>
+    <Authors>Wrzucher</Authors>
+    <PackageTags>llm;agents;context;facts;workflow</PackageTags>
+    <RepositoryUrl>https://github.com/wrzucher/FlowBatyr</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

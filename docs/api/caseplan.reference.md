@@ -12,6 +12,26 @@
 
 An ordered set of decisions to make on a scope.
 
+<a id="type-flowbatyr-caseplan-atonce"></a>
+
+#### AtOnce
+
+Groups independent decisions. Each specialist writes at their own desk.
+
+[Source](../../src/FlowBatyr/CasePlan.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| steps | Action&lt;CasePlan&gt; |
+
+**Returns:** CasePlan
+
+**Requirements**
+
+- A1. `CasePlan.AtOnce` seats the unsettled steps of its row together, and the next row starts after all of them have finished.
+
 <a id="type-flowbatyr-caseplan-decide-4e09a8f5"></a>
 
 #### Decide&lt;T&gt;
@@ -74,6 +94,7 @@ Requires a matching value of the fact named after T.
 
 - P4. `CasePlan.When` skips a step while its condition does not hold. An absent fact and a `null` value do not satisfy a condition. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P6. `CasePlan.When` with a `FactKey<T>` reads the named fact. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+- P5. `CasePlan.When` and `CasePlan.Returns` after `AtOnce` apply to every step of that row, and each step counts its own returns. Several conditions on a step must all hold.
 
 <a id="type-flowbatyr-caseplan-when-e9bab7b2"></a>
 
@@ -96,12 +117,13 @@ Requires a matching non-null value of the named fact.
 
 - P4. `CasePlan.When` skips a step while its condition does not hold. An absent fact and a `null` value do not satisfy a condition. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P6. `CasePlan.When` with a `FactKey<T>` reads the named fact. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+- P5. `CasePlan.When` and `CasePlan.Returns` after `AtOnce` apply to every step of that row, and each step counts its own returns. Several conditions on a step must all hold.
 
 <a id="type-flowbatyr-caseplan-returns"></a>
 
 #### Returns
 
-Allows this many revisions before the next refresh.
+Gives each step in the last row its own revision limit.
 
 [Source](../../src/FlowBatyr/CasePlan.cs)
 

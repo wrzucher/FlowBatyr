@@ -8,11 +8,13 @@ Seats specialists for missing or outdated decisions.
 
 - [Flow](flow.reference.md#type-flowbatyr-flow-ctor) — Seats specialists for missing or outdated decisions.
 
-- [RunAsync](flow.reference.md#type-flowbatyr-flow-runasync) — Runs until the plan settles, waits for a decision or spends its returns.
+- [RunAsync](flow.reference.md#type-flowbatyr-flow-runasync) — Runs until the plan settles, waits or spends its returns.
+
+- [KeepAsync](flow.reference.md#type-flowbatyr-flow-keepasync) — Keeps decisions current until the caller or the scope cancels.
 
 ## Models
 
-- [FlowResult](flow.reference.md#type-flowbatyr-flowresult) — The outcome and the steps preventing settlement, in plan order.
+- [FlowResult](flow.reference.md#type-flowbatyr-flowresult) — Lists the steps that stopped the run in plan order.
 
 - [FlowState](flow.reference.md#type-flowbatyr-flowstate) — The reason a run ended.
 

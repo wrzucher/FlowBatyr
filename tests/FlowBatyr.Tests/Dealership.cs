@@ -33,7 +33,7 @@ internal static class Dealership
     internal const string Writer = "consultant";
     internal const string Reviewer = "supervisor";
     internal const string Customer = "customer";
-    [SeenBy(Writer)]
+    [SeenBy(Writer, "mechanic")]
     internal static readonly FactKey<string> WarrantyNote = new();
     internal static readonly FactKey<string> Topic = new();
     [Accumulates]
@@ -73,6 +73,9 @@ internal static class Dealership
         if (correction is not null) await desk.PutAsync(new Remark(correction));
         await desk.PutAsync(new Verdict(correction is null));
     }
+
+    internal static Task Reached(Task signal) =>
+        signal.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
 
     internal static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 }

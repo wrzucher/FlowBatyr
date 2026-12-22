@@ -6,10 +6,10 @@ internal sealed class ReturnHistory(CasePlan plan, Scope scope)
 {
     internal bool Refreshes(CasePlan.Step step, Fact input)
     {
-        // A reviewer can write both the planned verdict and an additional remark.
-        var producer = plan.Steps.FindIndex(s => s.Who == input.Author && s.Key.Name == input.Name);
-        if (producer < 0) producer = plan.Steps.FindIndex(s => s.Who == input.Author);
-        return producer < plan.Steps.IndexOf(step);
+        // An extra remark may come from any of the author's seats. A free refresh must not bypass the limit.
+        var producer = plan.Steps.Find(s => s.Who == input.Author && s.Key.Name == input.Name)
+            ?? plan.Steps.FindLast(s => s.Who == input.Author);
+        return producer is null || producer.Row < step.Row;
     }
 
     internal async Task<int> SpentAsync(CasePlan.Step step, Fact decision)

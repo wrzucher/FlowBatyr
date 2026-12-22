@@ -30,7 +30,7 @@ Seats specialists for missing or outdated decisions.
 
 #### RunAsync
 
-Runs until the plan settles, waits for a decision or spends its returns.
+Runs until the plan settles, waits or spends its returns.
 
 [Source](../../src/FlowBatyr/Flow.cs)
 
@@ -44,6 +44,10 @@ Runs until the plan settles, waits for a decision or spends its returns.
 | ct | CancellationToken |
 
 **Returns:** Task&lt;[FlowResult](#type-flowbatyr-flowresult)&gt;
+
+**Remarks**
+
+The caller must run only one plan at a time on a scope.
 
 **Requirements**
 
@@ -67,10 +71,44 @@ Runs until the plan settles, waits for a decision or spends its returns.
 - R7. An old remark that the current answer has already seen causes no further return. — [Source](../../tests/FlowBatyr.Tests/ReturnRequirements.cs)
 - R8. Returns spent before the scope was reopened still count. `Flow.RunAsync` finds them in the recorded history when the remark was based on the decision it returned. — [Source](../../tests/FlowBatyr.Tests/ReturnRequirements.cs)
 - R9. An `OperationCanceledException` thrown by a specialist whose desk was not canceled is a failure of that specialist, and nobody is seated again because of it. — [Source](../../tests/FlowBatyr.Tests/ReturnRequirements.cs)
+- A2. After one specialist of an `AtOnce` row fails, `Flow.RunAsync` lets the others finish, keeps their decisions, and throws the failure.
 - W1. When a specialist finishes without recording the step's fact, `Flow.RunAsync` returns `Waiting` with the fact and the specialist in `FlowResult.StoppedAt`. Later rows are not seated. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
 - W2. `AddPerson` registers a specialist who decides later at their own desk. After the decision is recorded, `Flow.RunAsync` continues with the next row. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
 - W3. Replacing a model with a person under the same name changes neither the plan nor the other specialists. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
 - W4. When the inputs of a person's decision change, `Flow.RunAsync` returns `Waiting` for a new decision and keeps the old one recorded. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
+
+<a id="type-flowbatyr-flow-keepasync"></a>
+
+#### KeepAsync
+
+Keeps decisions current until the caller or the scope cancels.
+
+[Source](../../src/FlowBatyr/Flow.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| plan | CasePlan |
+| scope | Scope |
+| progress | IProgress&lt;[FlowStep](#type-flowbatyr-flowstep)&gt;? |
+| ct | CancellationToken |
+
+**Returns:** Task
+
+**Remarks**
+
+Use one runner per scope. Scope cancellation ends the watch normally.
+
+**Requirements**
+
+- K1. `Flow.KeepAsync` settles the plan and refreshes it after each change made outside the plan, until its token or its scope is canceled.
+- K2. `Flow.KeepAsync` seats only the specialists affected by a change. A write that is on nobody's desk seats nobody.
+- K3. `Flow.KeepAsync` whose plan spent its returns seats nobody until a change arrives from outside the plan.
+- K4. `Flow.KeepAsync` continues when the decision it waits for is recorded, even if no other specialist sees that fact.
+- K5. `Flow.KeepAsync` takes into account the latest state of every change that arrives while the plan runs.
+- K6. `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions.
+- K7. Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally.
 
 ## Models
 
@@ -80,7 +118,11 @@ Runs until the plan settles, waits for a decision or spends its returns.
 
 [Source](../../src/FlowBatyr/FlowResult.cs)
 
-The outcome and the steps preventing settlement, in plan order.
+Lists the steps that stopped the run in plan order.
+
+**Remarks**
+
+A step out of returns shows Decided because its last decision still stands.
 
 #### Data
 

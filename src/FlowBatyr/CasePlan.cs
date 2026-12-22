@@ -10,6 +10,7 @@ public sealed class CasePlan
         internal FactKey<object> Key { get; } = new(fact.Name);
         internal string Who => who;
         internal Func<IServiceProvider, ISpecialist>? Specialist => specialist;
+        internal int Row { get; set; }
         internal int Limit { get; set; }
         internal List<Func<Scope, Task<bool>>> Conditions { get; } = [];
 
@@ -25,6 +26,17 @@ public sealed class CasePlan
     }
 
     internal List<Step> Steps { get; } = [];
+    internal List<FactKey> ConditionKeys { get; } = [];
+    private IEnumerable<Step> LastRow => Steps.Skip(Steps[^1].Row);
+
+    /// <summary>Groups independent decisions. Each specialist writes at their own desk.</summary>
+    public CasePlan AtOnce(Action<CasePlan> steps)
+    {
+        var first = Steps.Count;
+        steps(this);
+        foreach (var step in Steps.Skip(first)) step.Row = first;
+        return this;
+    }
 
     /// <summary>Assigns the fact named after T to a registered specialist.</summary>
     public CasePlan Decide<T>(string who) => Decide(typeof(T), who);
@@ -35,7 +47,7 @@ public sealed class CasePlan
         if (Steps.Any(step => step.Key.Name == fact.Name))
             throw new InvalidOperationException($"The plan already decides '{fact.Name}'.");
 
-        Steps.Add(new Step(fact, who, specialist));
+        Steps.Add(new Step(fact, who, specialist) { Row = Steps.Count });
         return this;
     }
 
@@ -45,16 +57,21 @@ public sealed class CasePlan
     /// <summary>Requires a matching non-null value of the named fact.</summary>
     public CasePlan When<T>(FactKey<T> fact, Func<T, bool> condition)
     {
-        Steps[^1].Conditions.Add(async scope =>
-            await scope.GetAsync(fact) is { Value: { } value } && condition(value));
+        ConditionKeys.Add(fact);
+        foreach (var step in LastRow)
+        {
+            step.Conditions.Add(async scope =>
+                await scope.GetAsync(fact) is { Value: { } value } && condition(value));
+        }
+
         return this;
     }
 
-    /// <summary>Allows this many revisions before the next refresh.</summary>
+    /// <summary>Gives each step in the last row its own revision limit.</summary>
     public CasePlan Returns(int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        Steps[^1].Limit = count;
+        foreach (var step in LastRow) step.Limit = count;
         return this;
     }
 }
