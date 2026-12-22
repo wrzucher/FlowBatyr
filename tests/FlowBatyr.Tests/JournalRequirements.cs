@@ -10,7 +10,7 @@ namespace FlowBatyr.Tests;
 
 public sealed class JournalRequirements
 {
-    /// <summary>J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the raw answer, the usage, and the duration.</summary>
+    /// <summary>J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the request options with the schema, the raw answer, the usage, and the duration.</summary>
     [FactAttribute]
     [Requirement<IAiJournal>(nameof(IAiJournal.RecordAsync))]
     public async Task Every_attempt_preserves_its_cards_messages_usage_and_raw_reply()
@@ -20,7 +20,11 @@ public sealed class JournalRequirements
         var journal = new Journal();
         using var services = Services(projections: p => p.Show<Request>(Writer, r => r.Text))
             .AddKeyedSingleton<IChatClient>("sales", model).AddSingleton<IAiJournal>(journal)
-            .AddAiSpecialist<Offer>(Writer, model: "sales").BuildServiceProvider();
+            .AddAiSpecialist<Offer>(Writer, model: "sales", options: new ChatOptions
+            {
+                Temperature = 0.4f, AdditionalProperties = new() { ["state"] = new object() },
+                RawRepresentationFactory = _ => new object()
+            }).BuildServiceProvider();
         var turn = services.Open();
         await turn.Desk(Customer).PutAsync(new Request("Van"));
 
@@ -37,10 +41,18 @@ public sealed class JournalRequirements
             Assert.Equal(new Card(nameof(Request), "Van"), Assert.Single(call.Cards));
             var sent = model.Calls[call.Attempt - 1].Messages;
             Assert.Equal(sent.Select(m => (m.Role, m.Text)), call.Messages.Select(m => (m.Role, m.Text)));
+            var options = model.Calls[call.Attempt - 1].Options!;
+            Assert.NotSame(options, call.Options);
+            Assert.Equal(0.4f, call.Options.Temperature);
+            Assert.IsType<ChatResponseFormatJson>(call.Options.ResponseFormat);
+            Assert.Equal(options.ResponseFormat, call.Options.ResponseFormat);
+            Assert.Null(call.Options.RawRepresentationFactory);
+            Assert.Null(call.Options.AdditionalProperties);
             Assert.Equal(10, call.Usage!.InputTokenCount);
             Assert.Equal(4, call.Usage.OutputTokenCount);
             Assert.True(call.Duration >= TimeSpan.Zero);
         }
+        Assert.NotSame(journal[0].Options, journal[1].Options);
     }
 
     /// <summary>J2. `AiCall.Decisions` lists the facts recorded from an accepted answer. `AiCall.Problem` holds the reason of a rejected one.</summary>

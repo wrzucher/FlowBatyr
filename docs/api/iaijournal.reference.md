@@ -26,7 +26,7 @@ Records the call even when the desk was canceled.
 
 **Requirements**
 
-- J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the raw answer, the usage, and the duration.
+- J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the request options with the schema, the raw answer, the usage, and the duration.
 - J3. `IAiJournal` receives a failed or canceled call with its problem, and the failure still reaches the caller. Unknown usage is `null`.
 
 ## Models
@@ -47,6 +47,7 @@ The input, reply and recorded facts of one model attempt.
 | Model | string? |
 | Cards | IReadOnlyList&lt;[Card](shared.md#type-flowbatyr-card)&gt; |
 | Messages | IReadOnlyList&lt;ChatMessage&gt; |
+| Options | ChatOptions |
 | Attempt | int |
 | Answer | string? |
 | Usage | UsageDetails? |

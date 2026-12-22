@@ -13,7 +13,7 @@ public interface IAiJournal
 /// <summary>The input, reply and recorded facts of one model attempt.</summary>
 public sealed record AiCall(
     string Who, string? Model, IReadOnlyList<Card> Cards, IReadOnlyList<ChatMessage> Messages,
-    int Attempt, string? Answer, UsageDetails? Usage, TimeSpan Duration, string? Problem,
+    ChatOptions Options, int Attempt, string? Answer, UsageDetails? Usage, TimeSpan Duration, string? Problem,
     IReadOnlyList<Fact> Decisions);
 
 /// <summary>The model gave two invalid answers.</summary>

@@ -42,7 +42,7 @@ internal sealed class AiSpecialist(IChatClient client, Projections projections, 
         TimeSpan? duration = null;
         try
         {
-            response = await client.GetResponseAsync(sent, settings, desk.Token);
+            response = await client.GetResponseAsync(sent, settings.Clone(), desk.Token);
             duration = Stopwatch.GetElapsedTime(start);
             desk.Token.ThrowIfCancellationRequested();
             IReadOnlyList<Decision> proposed;
@@ -73,8 +73,11 @@ internal sealed class AiSpecialist(IChatClient client, Projections projections, 
         {
             if (journal is not null)
             {
+                var snapshot = settings.Clone();
+                snapshot.RawRepresentationFactory = null;
+                snapshot.AdditionalProperties = null;
                 var call = new AiCall(desk.Who, model ?? response?.ModelId ?? settings.ModelId, cards, sent,
-                    attempt, response?.Text, response?.Usage, duration ?? Stopwatch.GetElapsedTime(start),
+                    snapshot, attempt, response?.Text, response?.Usage, duration ?? Stopwatch.GetElapsedTime(start),
                     problem, decisions);
                 await RecordAsync(journal, call, failure);
             }

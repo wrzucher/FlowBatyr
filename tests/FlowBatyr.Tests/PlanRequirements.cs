@@ -8,7 +8,7 @@ namespace FlowBatyr.Tests;
 
 public sealed class PlanRequirements
 {
-    /// <summary>P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled.</summary>
+    /// <summary>P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled and every `CasePlan.Require` holds.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task The_dealer_seats_each_specialist_at_a_fresh_desk_in_plan_order()
@@ -27,7 +27,8 @@ public sealed class PlanRequirements
         }).BuildServiceProvider();
 
         // Complete the sale in order.
-        var plan = new CasePlan().Decide<Escalation>(Writer).Decide<Answer>(Writer).Decide<Verdict>(Reviewer);
+        var plan = new CasePlan().Decide<Escalation>(Writer).Decide<Answer>(Writer)
+            .Decide<Verdict>(Reviewer).Require<Verdict>(v => v.Approved);
         var result = await services.Runner().RunAsync(plan, services.Open(), ct: TestContext.Current.CancellationToken);
 
         // Even the same employee gets a fresh desk.

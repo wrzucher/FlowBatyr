@@ -63,7 +63,7 @@ The caller must run only one plan at a time on a scope.
 - S9. `AddAiContent<T>` sends the contents of a fact, such as audio or an image, to the model together with its card.
 - S10. Cancellation of the desk reaches the model call, and a late answer records nothing.
 - S11. `AddAiSpecialist` reads its cards through the registered `Projections`.
-- P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+- P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled and every `CasePlan.Require` holds. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P3. `Flow.RunAsync` treats a recorded `null` as a decision. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P7. `Flow.RunAsync` settles a plan whose remaining steps are switched off by `CasePlan.When`, leaving their facts absent. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)

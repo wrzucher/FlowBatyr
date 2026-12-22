@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/Consultant/Consultant.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/FlowBatyr/FlowBatyr.csproj" />
     <Project Path="src/FlowBatyr.Ai/FlowBatyr.Ai.csproj" />

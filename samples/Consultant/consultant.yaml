@@ -1,0 +1,51 @@
+Plan:
+  - Decide: Needs
+  - At once:
+      - Decide: Stock
+        When: { Needs: stock }
+      - Decide: Finance
+        When: { Needs: finance }
+  - Decide: Reply
+    Returns: 1
+  - Decide: Approval
+    Require: approve
+
+Specialists:
+  planner:
+    How: Pick the desks for this conversation. Always check stock. Include finance for monthly payments.
+  inventory: {}
+  credit: {}
+  consultant:
+    How: |
+      Write a brief reply to the buyer. Use the latest request and only the desks selected in Needs.
+      Quote the price. Qualify monthly figures as estimates. Address any relevant correction.
+  supervisor:
+    How: |
+      Review the reply against the request and the selected desks. Require the price and honest terms.
+      Never allow guaranteed credit or delivery. Give one actionable Correction on revise, null on approve.
+
+Facts:
+  Question:
+    From: buyer
+    Seen: { everyone: "{value}" }
+  Needs:
+    By: planner
+    Several: yes
+    Options: { stock: Available cars, finance: Monthly payments }
+    Seen: { inventory: "{value}", credit: "{value}", consultant: "{value}", supervisor: "{value}" }
+  Stock:
+    By: inventory
+    Seen: { consultant: "{value}", supervisor: "{value}" }
+  Finance:
+    By: credit
+    Seen: { consultant: "{value}", supervisor: "{value}" }
+  Reply:
+    By: consultant
+    Seen: { supervisor: "{value}" }
+  Approval:
+    By: supervisor
+    Options: { approve: Ready to send, revise: Needs work }
+  Correction:
+    By: supervisor
+    Optional: yes
+    Seen: { consultant: "{value}" }

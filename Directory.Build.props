@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>false</IsPackable>
-    <Version>0.1.0</Version>
+    <VersionPrefix>0.1.0</VersionPrefix>
     <Authors>Wrzucher</Authors>
     <PackageTags>llm;agents;context;facts;workflow</PackageTags>
     <RepositoryUrl>https://github.com/wrzucher/FlowBatyr</RepositoryUrl>

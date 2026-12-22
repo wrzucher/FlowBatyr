@@ -292,7 +292,7 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.JournalRequirements.Every_attempt_preserves_its_cards_messages_usage_and_raw_reply",
                 "name": "Every_attempt_preserves_its_cards_messages_usage_and_raw_reply",
-                "summary": "J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the raw answer, the usage, and the duration.",
+                "summary": "J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the request options with the schema, the raw answer, the usage, and the duration.",
                 "remarks": ""
               }
             },
@@ -1395,7 +1395,7 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.The_dealer_seats_each_specialist_at_a_fresh_desk_in_plan_order",
                 "name": "The_dealer_seats_each_specialist_at_a_fresh_desk_in_plan_order",
-                "summary": "P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled.",
+                "summary": "P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled and every `CasePlan.Require` holds.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
               }
@@ -2180,6 +2180,21 @@
                 "suffix": ""
               }
             ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Options",
+            "name": "Options",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "ChatOptions",
+            "arguments": [],
             "suffix": ""
           },
           "computed": false

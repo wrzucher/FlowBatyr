@@ -6,37 +6,104 @@ Djay this Flow, Batyr!
 
 **[main-vision.md](main-vision.md)**: why this library exists and what it should become. Written by the product owner, by hand, in Russian. When the code or another document disagrees with it, ask the owner.
 
-## Status
+## A desk for decisions
 
-FlowBatyr runs ordered decisions at [FocusBatyr](https://github.com/wrzucher/FocusBatyr) desks. Independent specialists can work at once. A live plan refreshes decisions as inputs change. It supports conditions, bounded returns, waiting for a person, progress reports and role-specific cards. See the [current API](docs/api/index.md) and the [full requirements](docs/requirements.md).
+A buyer asks about monthly payments. Stock and finance check together. A consultant drafts a reply. A supervisor can send it back once. If the buyer changes the question, the affected desks start again.
 
-## Model specialists
+[FocusBatyr](https://github.com/wrzucher/FocusBatyr) remembers who decided what and which inputs they saw. FlowBatyr seats a specialist when a decision is missing or outdated. Code, a model and a person can take the same seat.
 
-FlowBatyr.Ai uses the application's `IChatClient`. Register the client under the model name, or omit the name to use the default client.
+![The consultant desk after one return](docs/consultant.jpg)
+
+**Try the [consultant](samples/Consultant)** with .NET 10. Run `dotnet run` in `samples/Consultant`. Open the local address printed by the host. No key is needed. Ask the prepared question. Watch for the missing price. Add Friday pickup while someone is working. Select a card to inspect its inputs. Remove the price by hand to see a refusal.
+
+One local conversation is shared across tabs. Sending adds the approved text to that conversation. **New conversation** reloads [consultant.yaml](samples/Consultant/consultant.yaml). For a real model, supply `AI__Endpoint`, `AI__Model` and `AI__Key` through local configuration. The provider must support OpenAI chat and structured replies. It receives the visible cards and instructions.
+
+## Check a draft
+
+Register an `IChatClient` and use a fresh Focus scope for each case. Here the application supplies the draft.
 
 ```csharp
-services.AddAiSpecialist<Review>("supervisor", model: "sales");
+services.AddFocusBatyr(typeof(Draft).Assembly).AddFlowBatyr()
+    .AddAiSpecialist<Verdict>("supervisor", "Approve only if the draft gives a price.");
+
 var plan = new CasePlan()
     .Decide<Verdict>("supervisor")
-    .Require<Verdict>(verdict => verdict.Approved);
+    .Require<Verdict>(v => v.Approved);
 
-[Description("Check the offer against available stock.")]
-public sealed record Review(
-    [property: Put] Verdict Verdict,
-    [property: Put(typeof(Notes), nameof(Notes.Correction))] string? Correction);
+await turn.Desk("seller").PutAsync(new Draft("The wagon costs $24,000."));
+var result = await flow.RunAsync(plan, turn);
 
+[SeenBy("supervisor")]
+public sealed record Draft(string Text);
 public sealed record Verdict(bool Approved);
+```
 
-public static class Notes
+`When` selects work. `Require` checks the result. A current refusal here gives `Rejected`. A missing human decision gives `Waiting`. Use `AtOnce` for independent work and `Returns(1)` on a draft to allow one revision. A further return gives `ReturnsSpent`.
+
+## The same check in a file
+
+```yaml
+Plan:
+  - Decide: Verdict
+    Require: approve
+Specialists:
+  supervisor: { How: Approve only if the draft gives a price. }
+Facts:
+  Draft:
+    From: seller
+    Seen: { supervisor: "{value}" }
+  Verdict:
+    By: supervisor
+    Options: { approve: Ready, revise: Missing price }
+```
+
+```csharp
+var file = FlowFile.Read(yaml);
+await file.OpenAsync(turn);
+await turn.Desk("seller").PutAsync(new FactKey<string>("Draft"), text);
+var result = await flow.RunAsync(file.Plan, turn);
+```
+
+The file supplies its own model specialists. [Plan files](docs/plan-files.md) also support named code and human seats.
+
+## Let a person decide
+
+In the typed example replace `AddAiSpecialist` with `AddPerson("supervisor")`. Show the draft and keep its ID. On submission, take it again at the reviewer's desk. Ask for another review if the ID changed.
+
+```csharp
+var desk = turn.Desk("supervisor");
+var draft = await desk.GetAsync<Draft>();
+if (draft?.Id != displayedId) return;
+await desk.PutAsync(new Verdict(approved));
+var result = await flow.RunAsync(plan, turn);
+```
+
+## Keep a desk live
+
+Use one runner per scope. `KeepAsync` follows outside changes until cancellation. A fresh observer receives current cards first. Use `RunAsync` when the application needs a final state.
+
+```csharp
+var progress = new Progress<FlowStep>(s => Console.WriteLine($"{s.Who} {s.State}"));
+var screen = turn.Desk("screen", typeof(Draft), typeof(Verdict));
+await Task.WhenAll(flow.KeepAsync(plan, turn, progress, ct), ShowAsync());
+
+async Task ShowAsync()
 {
-    public static readonly FactKey<string> Correction = new();
+    await foreach (var fact in screen.ChangesAsync(ct))
+        Console.WriteLine($"{fact.Name} by {fact.Author}, outdated = {await turn.IsOutdatedAsync(fact)}");
 }
 ```
 
-The supervisor reads the cards on the Focus desk. A current refusal ends the run with `Rejected` if no more work is due. Before sending an offer, check that the verdict cites that exact version. A null correction leaves the previous note alone. Extra model fields are ignored. Missing required fields cause a correction. Flow checks the whole reply before writing any facts. Focus saves each fact separately.
+## Inspect a model call
 
-Register an `IAiJournal` to receive each attempt, including rejected and canceled calls. Journal failures reach the caller. Already saved decisions stay in Focus.
+Register an `IAiJournal` before building the service provider. Each attempt reaches `RecordAsync`, including failures. Inspect `call.Cards`, `call.Messages`, `call.Options.ResponseFormat`, `call.Answer`, `call.Problem` and `call.Decisions`. Protect this data like the conversation itself. A journal failure reaches the caller.
 
-## Plan files
+## Limits of the promise
 
-[FlowBatyr.Files](docs/plan-files.md) reads YAML plans with English or Russian keywords. A file can assign work to code, people and models and give each specialist different words for the same fact.
+- Work can continue while inputs keep changing. Specialists must finish and avoid triggering endless outside writes.
+- Give dependent steps different authors. Focus ignores an author's own writes.
+- Keep the verdict separate from the correction. Only the correction should send the draft back. Focus saves each fact separately.
+- Switching a step off leaves its earlier facts in place.
+- Flow sends nothing. The application must check that the current approval cites the exact draft ID in `BasedOn` and send that version.
+
+[API](docs/api/index.md) · [Requirements](docs/requirements.md)

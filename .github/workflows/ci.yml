@@ -14,7 +14,7 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet build -c Release -p:ControlBatyrCheckDocuments=true
       - run: dotnet test -c Release --no-build
-      - run: dotnet pack -c Release --no-build -o artifacts/packages
+      - run: dotnet pack -c Release --no-build --version-suffix preview.1 -o artifacts/packages
       - uses: actions/upload-artifact@v4
         with:
           name: packages
