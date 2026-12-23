@@ -1,6 +1,6 @@
 # Requirements (0.1)
 
-Each requirement is one test. The test's `<summary>` is the requirement's ID and text, word for word. Use `[Requirement<T>(nameof(T.Member))]` to link it to the public member. Adding or changing a requirement requires the owner's approval.
+Each test covers one requirement. A requirement can have several tests for distinct scenarios. The test's `<summary>` is the requirement's ID and text, word for word. Use `[Requirement<T>(nameof(T.Member))]` to link it to the public member. Adding or changing a requirement requires the owner's approval.
 
 FlowBatyr decides who works next and seats them at a [FocusBatyr](https://github.com/wrzucher/FocusBatyr) desk. Focus keeps the facts, the authors, what each author saw, and staleness. Flow keeps no memory of its own: it reads what is decided from the scope every time.
 

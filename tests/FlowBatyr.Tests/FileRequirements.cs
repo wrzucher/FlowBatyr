@@ -16,24 +16,8 @@ public sealed class FileRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task A_file_runs_rows_in_order_and_stops_after_the_allowed_revision()
     {
-        // A sale needs a quote and a check. No trade-in is requested.
-        var file = FlowFile.Read("""
-            Plan:
-              - Decide: [Draft, StockCheck]
-                When: { Kind: sale }
-                Returns: 1
-              - Decide: Trade
-                When: { Kind: exchange }
-              - Decide: Review
-            Specialists: { sales: {}, warehouse: {}, manager: {}, appraiser: {} }
-            Facts:
-              Kind: { Value: sale, Options: { sale: Purchase, exchange: Trade } }
-              Draft: { By: sales, Seen: { manager: "{value}" } }
-              StockCheck: { By: warehouse }
-              Trade: { By: appraiser }
-              Review: { By: manager }
-              Correction: { By: manager, Seen: { sales: "{value}" } }
-            """);
+        // Arrange
+        var file = FlowFile.Read(SaleWithOneReturn);
         var inspections = Signal();
         var checks = 0;
         using var services = Services().With("sales", async desk =>
@@ -54,24 +38,43 @@ public sealed class FileRequirements
         }).BuildServiceProvider();
         var turn = services.Open();
 
-        // The manager asks for a second change.
+        // Act
         await file.OpenAsync(turn);
-        var result = await services.Runner().RunAsync(file.Plan, turn, ct: TestContext.Current.CancellationToken);
+        var result = await services.Runner().RunAsync(file.Plan, turn, ct: TestToken);
 
-        // The first revision used the whole allowance.
+        // Assert
         Assert.Equal(FlowState.ReturnsSpent, result.State);
         Assert.Equal("Draft", Assert.Single(result.StoppedAt).Fact);
         Assert.Equal(2, checks);
         Assert.Null(await turn.GetAsync(new FactKey<string>("Trade")));
     }
 
+    private const string SaleWithOneReturn = """
+        Plan:
+          - Decide: [Draft, StockCheck]
+            When: { Kind: sale }
+            Returns: 1
+          - Decide: Trade
+            When: { Kind: exchange }
+          - Decide: Review
+        Specialists: { sales: {}, warehouse: {}, manager: {}, appraiser: {} }
+        Facts:
+          Kind: { Value: sale, Options: { sale: Purchase, exchange: Trade } }
+          Draft: { By: sales, Seen: { manager: "{value}" } }
+          StockCheck: { By: warehouse }
+          Trade: { By: appraiser }
+          Review: { By: manager }
+          Correction: { By: manager, Seen: { sales: "{value}" } }
+        """;
+
     /// <summary>F2. `FlowFile.OpenAsync` describes the facts of the file on a scope and records the values written in the file.</summary>
     [FactAttribute]
     [Requirement<FlowFile>(nameof(FlowFile.OpenAsync))]
     public async Task Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages()
     {
-        // A showroom shares its hours across enquiries.
-        var file = FlowFile.Read("""
+        // Arrange
+        var file = FlowFile.Read(
+            """
             Floors: { dealer: Showroom }
             Plan: [{ Decide: Reply }]
             Specialists: { sales: {} }
@@ -79,17 +82,18 @@ public sealed class FileRequirements
               Hours: { Value: "Open: 9 to 5", Lives: dealer, Seen: { sales: "{value}" } }
               Note: { From: buyer, Accumulates: yes, Seen: { sales: "{value}" } }
               Reply: { By: sales }
-            """, typeof(Showroom));
+            """,
+            typeof(Showroom));
         using var services = Services().BuildServiceProvider();
         var turn = services.Open();
 
-        // Two notes arrive in one turn.
+        // Act
         await file.OpenAsync(turn);
         var note = new FactKey<string>("Note");
         await turn.Desk(Customer).PutAsync(note, "Pickup");
         await turn.Desk(Customer).PutAsync(note, "Saturday");
 
-        // The hours are shared. Both notes remain on this desk.
+        // Assert
         Assert.Equal("Open: 9 to 5", (await services.Open("other").GetAsync(new FactKey<string>("Hours")))!.Value);
         var desk = await turn.Desk("sales").GetAllAsync();
         Assert.Equal(["Pickup", "Saturday"], desk.Where(f => f.Name == "Note").Select(f => f.Value));
@@ -100,7 +104,7 @@ public sealed class FileRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task A_registered_clerk_a_model_and_a_person_share_one_plan()
     {
-        // The warehouse uses code. The manager decides later.
+        // Arrange
         var file = FlowFile.Read("""
             Plan: [{ Decide: Availability }, { Decide: Reply }, { Decide: Approval }]
             Specialists: { warehouse: {}, sales: { How: Give a quote, Model: dealer }, manager: {} }
@@ -115,11 +119,11 @@ public sealed class FileRequirements
             .AddPerson("manager").BuildServiceProvider();
         var turn = services.Open();
 
-        // The registered clerk supplies the model with stock.
+        // Act
         await file.OpenAsync(turn);
-        var result = await services.Runner().RunAsync(file.Plan, turn, ct: TestContext.Current.CancellationToken);
+        var result = await services.Runner().RunAsync(file.Plan, turn, ct: TestToken);
 
-        // The model replied and the manager has the next decision.
+        // Assert
         Assert.Contains("Stock Two", Assert.Single(model.Calls).Messages.Last().Text);
         Assert.Equal("Ready today", (await turn.GetAsync(Sales.Reply))!.Value);
         Assert.Equal("manager", Assert.Single(result.StoppedAt).Who);
@@ -130,7 +134,7 @@ public sealed class FileRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task An_option_replaces_general_words_and_unaddressed_cards_stay_hidden()
     {
-        // Sales has special wording for a new car. Only service sees the repair cost.
+        // Arrange
         var file = FlowFile.Read("""
             Plan: [{ Decide: Reply }]
             Specialists: { sales: { How: Offer a car }, service: {} }
@@ -150,12 +154,12 @@ public sealed class FileRequirements
             .BuildServiceProvider();
         var turn = services.Open();
 
-        // Read both the model desk and the complete set of stored values.
+        // Act
         await file.OpenAsync(turn);
-        await services.Runner().RunAsync(file.Plan, turn, ct: TestContext.Current.CancellationToken);
+        await services.Runner().RunAsync(file.Plan, turn, ct: TestToken);
         var all = await turn.Desk("audit", new FactKey<string>("Cost"), new FactKey<string>("Car")).GetAllAsync();
 
-        // Only the addressed cards reach sales, in file order.
+        // Assert
         Assert.Equal(["Area West", "Offer warranty"], Assert.Single(journal).Cards.Select(c => c.Text));
         Assert.Equal("Offer warranty", Assert.Single(file.Projections.Render("sales", all)).Text);
         Assert.DoesNotContain("Private", journal[0].Messages.Last().Text);
@@ -167,7 +171,7 @@ public sealed class FileRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words()
     {
-        // The supervisor quotes the wording shown to sales.
+        // Arrange
         var file = FlowFile.Read("""
             Plan: [{ Decide: Reply }]
             Specialists: { sales: {}, manager: {} }
@@ -188,14 +192,17 @@ public sealed class FileRequirements
         var turn = services.Open();
         await file.OpenAsync(turn);
 
-        // The buyer moves out of the pickup area.
+        // Act
         var desk = turn.Desk(Customer);
-        var request = await desk.PutAsync(new FactKey<Dictionary<string, string>>("Request"), new() { ["Color"] = "Blue" });
+        var request = await desk.PutAsync(new FactKey<Dictionary<string, string>>("Request"), new()
+        {
+            ["Color"] = "Blue"
+        });
         var route = new FactKey<string>("Route");
         var local = await desk.PutAsync(route, "local");
         var remote = await desk.PutAsync(route, "far");
 
-        // The remote option has no sales card to quote.
+        // Assert
         var cards = file.Projections.Render("manager", [request, local, remote]);
         Assert.Equal(["Check: Offer Blue", "Selected local: Pickup"], cards.Select(c => c.Text));
     }
@@ -205,7 +212,7 @@ public sealed class FileRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes()
     {
-        // The warehouse gives codes for availability and paint.
+        // Arrange
         var file = FlowFile.Read("""
             Plan: [{ Decide: Status }]
             Specialists: { stock: { How: Choose stock } }
@@ -221,11 +228,11 @@ public sealed class FileRequirements
         using var services = Services().AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
-        // The first color is outside the catalog.
+        // Act
         await file.OpenAsync(turn);
-        await services.Runner().RunAsync(file.Plan, turn, ct: TestContext.Current.CancellationToken);
+        await services.Runner().RunAsync(file.Plan, turn, ct: TestToken);
 
-        // Both lists were in the instruction and schema. Only the corrected answer was used.
+        // Assert
         var call = model.Calls.First();
         Assert.Contains("In stock", call.Messages[0].Text);
         Assert.Contains("Ocean finish", call.Messages[0].Text);
@@ -241,7 +248,7 @@ public sealed class FileRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task A_planner_selects_stock_and_finance_without_requesting_delivery()
     {
-        // The planner may select more than one service.
+        // Arrange
         var file = FlowFile.Read("""
             Plan:
               - Decide: Helpers
@@ -268,11 +275,11 @@ public sealed class FileRequirements
             .AddPerson("courier").BuildServiceProvider();
         var turn = services.Open();
 
-        // Ask for inventory and credit only.
+        // Act
         await file.OpenAsync(turn);
-        var result = await services.Runner().RunAsync(file.Plan, turn, ct: TestContext.Current.CancellationToken);
+        var result = await services.Runner().RunAsync(file.Plan, turn, ct: TestToken);
 
-        // The second choice counts. The courier never worked.
+        // Assert
         Assert.True(result.Settled);
         Assert.NotNull(await turn.GetAsync(new FactKey<string>("StockInfo")));
         Assert.NotNull(await turn.GetAsync(new FactKey<string>("Loan")));
@@ -284,7 +291,7 @@ public sealed class FileRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task One_review_can_include_a_note_or_leave_it_out()
     {
-        // The supervisor gives a verdict and sometimes a correction.
+        // Arrange
         var file = FlowFile.Read("""
             Plan: [{ Decide: Decision }]
             Specialists: { manager: { How: Check offer }, sales: {} }
@@ -301,15 +308,15 @@ public sealed class FileRequirements
         using var services = Services().AddSingleton<IChatClient>(model).AddSingleton<IAiJournal>(journal)
             .BuildServiceProvider();
 
-        // A typo needs correction. The next two approvals omit the note or explicitly use null.
+        // Act
         foreach (var key in new[] { "first", "second", "third" })
         {
             var turn = services.Open(key);
             await file.OpenAsync(turn);
-            await services.Runner().RunAsync(file.Plan, turn, ct: TestContext.Current.CancellationToken);
+            await services.Runner().RunAsync(file.Plan, turn, ct: TestToken);
         }
 
-        // A misspelling must not silently discard the correction.
+        // Assert
         Assert.Contains("Note", journal[0].Problem!);
         Assert.Equal([0, 2, 1, 1], journal.Select(call => call.Decisions.Count));
         Assert.Equal("Add tax", (await services.Open().GetAsync(Sales.Note))!.Value);
@@ -321,29 +328,13 @@ public sealed class FileRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public void The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards()
     {
-        // A draft plan contains independent mistakes on several lines.
-        const string draft = """
-            Plan:
-              - Decide: [Price, Tax]
-                Retuns: 1
-                When: { Kind: van }
-              - Decide: Missing
-            Specialists: { sales: {}, manager: {} }
-            Facts:
-              Price: { By: sales, Seen: { manager: "{value}" } }
-              Tax: { By: manager }
-              Kind: { From: buyer, Options: { car: Passenger } }
-              Memo: { By: missing, Lives: attic }
-              Orphan: {}
-              Unused: { From: supplier }
-              Paint: { From: buyer, Seen: { sales: "{Shade}" } }
-              Loop: { From: buyer, Seen: { manager: "{sales}", sales: "{manager}" } }
-            """;
+        // Arrange
+        var draft = InvalidPlan;
 
-        // Read the entire file before asking the editor for changes.
+        // Act
         var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(draft));
 
-        // Each diagnostic points to the word or row to edit.
+        // Assert
         void Has(int line, string part) => Assert.Contains(error.Errors, e =>
             e.Line == line && e.Message.Contains(part, StringComparison.OrdinalIgnoreCase));
         Has(2, "separate rows");
@@ -357,27 +348,99 @@ public sealed class FileRequirements
         Has(13, "Nobody sees");
         Has(14, "Shade");
         Has(15, "Circular");
-        var parallel = Assert.Throws<FlowFileException>(() => FlowFile.Read("""
+    }
+
+    /// <summary>F9. `FlowFile.Read` reports every mistake at once with its line: an unknown word, specialist, fact, field, floor, or option, a fact nobody decides or sees, steps at once that see each other, and words of specialists that refer to each other in a circle.</summary>
+    [FactAttribute]
+    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    public void A_worker_cannot_read_an_extra_output_of_its_peer()
+    {
+        // Arrange
+        const string plan = """
             Plan: [{ Decide: [Decision, Offer] }]
             Specialists: { reviewer: { How: Check the quote }, sales: {} }
             Facts:
               Decision: { By: reviewer }
               Correction: { By: reviewer, Optional: yes, Seen: { sales: "{value}" } }
               Offer: { By: sales }
-            """));
+            """;
+
+        // Act
+        var parallel = Assert.Throws<FlowFileException>(() => FlowFile.Read(plan));
+
+        // Assert
         Assert.Contains(parallel.Errors, e => e.Line == 1 && e.Message.Contains("Correction"));
-        var duplicate = Assert.Throws<FlowFileException>(() => FlowFile.Read("Plan: []\nPlan: []"));
-        Assert.Contains(duplicate.Errors, e => e.Line == 2);
-        Assert.Throws<FlowFileException>(() => FlowFile.Read("Plan:\n\t- Decide: Car"));
-        Assert.Throws<FlowFileException>(() => FlowFile.Read("Plan: a: b"));
     }
+
+    /// <summary>F9. `FlowFile.Read` reports every mistake at once with its line: an unknown word, specialist, fact, field, floor, or option, a fact nobody decides or sees, steps at once that see each other, and words of specialists that refer to each other in a circle.</summary>
+    [FactAttribute]
+    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    public void Duplicate_names_point_to_the_second_line()
+    {
+        // Arrange
+        const string text = "Plan: []\nPlan: []";
+
+        // Act
+        var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(text));
+
+        // Assert
+        Assert.Contains(error.Errors, problem => problem.Line == 2);
+    }
+
+    /// <summary>F9. `FlowFile.Read` reports every mistake at once with its line: an unknown word, specialist, fact, field, floor, or option, a fact nobody decides or sees, steps at once that see each other, and words of specialists that refer to each other in a circle.</summary>
+    [FactAttribute]
+    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    public void Tabs_are_invalid_indentation()
+    {
+        // Arrange
+        const string text = "Plan:\n\t- Decide: Car";
+
+        // Act
+        var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(text));
+
+        // Assert
+        Assert.Contains(error.Errors, problem => problem.Message.Contains("tab", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>F9. `FlowFile.Read` reports every mistake at once with its line: an unknown word, specialist, fact, field, floor, or option, a fact nobody decides or sees, steps at once that see each other, and words of specialists that refer to each other in a circle.</summary>
+    [FactAttribute]
+    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    public void A_colon_in_plain_text_needs_quotes()
+    {
+        // Arrange
+        const string text = "Plan: a: b";
+
+        // Act
+        var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(text));
+
+        // Assert
+        Assert.Contains(error.Errors, problem => problem.Line == 1);
+    }
+
+    private const string InvalidPlan = """
+        Plan:
+          - Decide: [Price, Tax]
+            Retuns: 1
+            When: { Kind: van }
+          - Decide: Missing
+        Specialists: { sales: {}, manager: {} }
+        Facts:
+          Price: { By: sales, Seen: { manager: "{value}" } }
+          Tax: { By: manager }
+          Kind: { From: buyer, Options: { car: Passenger } }
+          Memo: { By: missing, Lives: attic }
+          Orphan: {}
+          Unused: { From: supplier }
+          Paint: { From: buyer, Seen: { sales: "{Shade}" } }
+          Loop: { From: buyer, Seen: { manager: "{sales}", sales: "{manager}" } }
+        """;
 
     /// <summary>F10. The text of a `FlowFile` is an input of every AI decision made from it. Reading that text again with `Fact.BasedOn` renders the desk as the author saw it, after the file has changed.</summary>
     [FactAttribute]
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task The_original_file_in_the_decision_restores_the_words_sales_saw()
     {
-        // Two versions describe the same car with different words.
+        // Arrange
         const string text = """
             Plan: [{ Decide: Reply }]
             Specialists: { sales: { How: Make an offer } }
@@ -392,13 +455,13 @@ public sealed class FileRequirements
             .AddSingleton<IAiJournal>(journal).BuildServiceProvider();
         var turn = services.Open();
 
-        // The editor changes the file after the offer was recorded.
+        // Act
         await original.OpenAsync(turn);
-        await services.Runner().RunAsync(original.Plan, turn, ct: TestContext.Current.CancellationToken);
+        await services.Runner().RunAsync(original.Plan, turn, ct: TestToken);
         await turn.Desk("editor").PutAsync(FlowFile.TextFact, edited.Text);
         var offer = await turn.GetAsync(Sales.Reply);
 
-        // The old basis still gives the same cards as the journal.
+        // Assert
         Assert.True(await turn.IsOutdatedAsync(offer!));
         Assert.Contains(offer!.BasedOn, f => f.Name == FlowFile.TextFact.Name && Equals(f.Value, text));
         var cards = edited.Projections.Render("sales", offer.BasedOn);
@@ -411,19 +474,19 @@ public sealed class FileRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task The_Russian_dealership_plan_uses_the_same_runner()
     {
-        // The tire shop writes its plan in Russian.
+        // Arrange
         using var stream = typeof(FileRequirements).Assembly.GetManifestResourceStream("FlowBatyr.Tests.Dealership.ru.yaml");
         using var reader = new StreamReader(stream!);
-        var file = FlowFile.Read(await reader.ReadToEndAsync(TestContext.Current.CancellationToken), typeof(Showroom));
+        var file = FlowFile.Read(await reader.ReadToEndAsync(TestToken), typeof(Showroom));
         var model = new Model("""{"Season":["winter"]}""", """{"Advice":{"Tires":"winter"}}""");
         using var services = Services().AddKeyedSingleton<IChatClient>("sales", model).BuildServiceProvider();
         var turn = services.Open();
 
-        // Ask for the right tires.
+        // Act
         await file.OpenAsync(turn);
-        var result = await services.Runner().RunAsync(file.Plan, turn, ct: TestContext.Current.CancellationToken);
+        var result = await services.Runner().RunAsync(file.Plan, turn, ct: TestToken);
 
-        // The winter condition opened the mechanic's desk.
+        // Assert
         Assert.True(result.Settled);
         Assert.Equal(2, model.Calls.Count);
         var advice = await turn.GetAsync(new FactKey<Dictionary<string, string>>("Advice"));
@@ -435,19 +498,51 @@ public sealed class FileRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task Concurrent_files_keep_their_own_models_instructions_and_cards()
     {
-        // Two branches share a container and use identical desk and fact names.
-        const string text = """
-            Plan: [{ Decide: Reply }]
-            Specialists: { sales: { How: Sell vans, Model: vans } }
-            Facts:
-              Offer: { Value: Today, Seen: { sales: "Vans {value}" } }
-              Reply: { By: sales }
-            """;
-        var first = FlowFile.Read(text);
-        var second = FlowFile.Read(text.Replace("vans", "cars").Replace("Vans", "Cars"));
+        // Arrange
+        var first = FlowFile.Read(BranchOffer);
+        var second = FlowFile.Read(BranchOffer.Replace("vans", "cars").Replace("Vans", "Cars"));
         var started = Signal();
         var resume = Signal();
-        var vans = new Model
+        var vans = DelayedOffer(started, resume);
+        var cars = new Model("Car");
+        using var services = Services().AddKeyedSingleton<IChatClient>("vans", vans)
+            .AddKeyedSingleton<IChatClient>("cars", cars).BuildServiceProvider();
+        var west = services.Open("west");
+        var east = services.Open("east");
+        var flow = services.Runner();
+
+        // Act
+        await first.OpenAsync(west);
+        await second.OpenAsync(east);
+        await CompareBranchesAsync(flow, first, second, west, east, started.Task, resume);
+
+        // Assert
+        Assert.Equal("Van", (await west.GetAsync(Sales.Reply))!.Value);
+        Assert.Equal("Car", (await east.GetAsync(Sales.Reply))!.Value);
+        Assert.Equal("Sell vans", Assert.Single(vans.Calls).Messages[0].Text);
+        Assert.Contains("Vans Today", vans.Calls[0].Messages[1].Text);
+        Assert.Equal("Sell cars", Assert.Single(cars.Calls).Messages[0].Text);
+        Assert.Contains("Cars Today", cars.Calls[0].Messages[1].Text);
+    }
+
+    private static async Task CompareBranchesAsync(
+        Flow flow,
+        FlowFile first,
+        FlowFile second,
+        Scope west,
+        Scope east,
+        Task started,
+        TaskCompletionSource resume)
+    {
+        var pending = flow.RunAsync(first.Plan, west, ct: TestToken);
+        await Reached(started);
+        var other = flow.RunAsync(second.Plan, east, ct: TestToken);
+        resume.SetResult();
+        await Task.WhenAll(pending, other);
+    }
+
+    private static Model DelayedOffer(TaskCompletionSource started, TaskCompletionSource resume) =>
+        new()
         {
             Respond = async _ =>
             {
@@ -456,29 +551,12 @@ public sealed class FileRequirements
                 return new ChatResponse(new ChatMessage(ChatRole.Assistant, "Van"));
             }
         };
-        var cars = new Model("Car");
-        using var services = Services().AddKeyedSingleton<IChatClient>("vans", vans)
-            .AddKeyedSingleton<IChatClient>("cars", cars).BuildServiceProvider();
-        var west = services.Open("west");
-        var east = services.Open("east");
-        var flow = services.Runner();
-        var ct = TestContext.Current.CancellationToken;
 
-        // Hold the first call while the second branch completes its sale.
-        await first.OpenAsync(west);
-        await second.OpenAsync(east);
-        var pending = flow.RunAsync(first.Plan, west, ct: ct);
-        await Reached(started.Task);
-        var other = flow.RunAsync(second.Plan, east, ct: ct);
-        resume.SetResult();
-        await Task.WhenAll(pending, other);
-
-        // Both replies and both desks stayed local.
-        Assert.Equal("Van", (await west.GetAsync(Sales.Reply))!.Value);
-        Assert.Equal("Car", (await east.GetAsync(Sales.Reply))!.Value);
-        Assert.Equal("Sell vans", Assert.Single(vans.Calls).Messages[0].Text);
-        Assert.Contains("Vans Today", vans.Calls[0].Messages[1].Text);
-        Assert.Equal("Sell cars", Assert.Single(cars.Calls).Messages[0].Text);
-        Assert.Contains("Cars Today", cars.Calls[0].Messages[1].Text);
-    }
+    private const string BranchOffer = """
+        Plan: [{ Decide: Reply }]
+        Specialists: { sales: { How: Sell vans, Model: vans } }
+        Facts:
+          Offer: { Value: Today, Seen: { sales: "Vans {value}" } }
+          Reply: { By: sales }
+        """;
 }

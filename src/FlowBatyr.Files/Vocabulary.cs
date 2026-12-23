@@ -8,13 +8,31 @@ internal sealed partial class Reader
 
     private static readonly Dictionary<string, string> Aliases = new()
     {
-        ["Этажи"] = "Floors", ["План"] = "Plan", ["Специалисты"] = "Specialists", ["Факты"] = "Facts",
-        ["Одновременно"] = "At once", ["Нужно"] = "Require",
-        ["Решить"] = "Decide", ["Если"] = "When", ["Возвратов"] = "Returns", ["Как"] = "How",
-        ["Модель"] = "Model", ["Решает"] = "By", ["Кладёт"] = "From", ["Значение"] = "Value",
-        ["Живёт"] = "Lives", ["Копится"] = "Accumulates", ["Можно пропустить"] = "Optional",
-        ["Несколько"] = "Several", ["Поля"] = "Fields", ["Видят"] = "Seen", ["Варианты"] = "Options",
-        ["Когда"] = "When", ["все"] = "everyone", ["да"] = "yes", ["нет"] = "no"
+        ["Этажи"] = "Floors",
+        ["План"] = "Plan",
+        ["Специалисты"] = "Specialists",
+        ["Факты"] = "Facts",
+        ["Одновременно"] = "At once",
+        ["Нужно"] = "Require",
+        ["Решить"] = "Decide",
+        ["Если"] = "When",
+        ["Возвратов"] = "Returns",
+        ["Как"] = "How",
+        ["Модель"] = "Model",
+        ["Решает"] = "By",
+        ["Кладёт"] = "From",
+        ["Значение"] = "Value",
+        ["Живёт"] = "Lives",
+        ["Копится"] = "Accumulates",
+        ["Можно пропустить"] = "Optional",
+        ["Несколько"] = "Several",
+        ["Поля"] = "Fields",
+        ["Видят"] = "Seen",
+        ["Варианты"] = "Options",
+        ["Когда"] = "When",
+        ["все"] = "everyone",
+        ["да"] = "yes",
+        ["нет"] = "no"
     };
 
     private static string Word(string key) => key.StartsWith("Варианты поля ", StringComparison.Ordinal)
@@ -26,7 +44,11 @@ internal sealed partial class Reader
 
     private string Scalar(YamlNode node)
     {
-        if (node is YamlScalarNode { Value: { } value } && !string.IsNullOrWhiteSpace(value)) return value.Trim();
+        if (node is YamlScalarNode { Value: { } value } && !string.IsNullOrWhiteSpace(value))
+        {
+            return value.Trim();
+        }
+
         Error(Line(node), "Expected non-empty text. Quote text containing a colon followed by a space.");
         return "";
     }
@@ -36,9 +58,17 @@ internal sealed partial class Reader
 
     private bool Flag(Dictionary<string, YamlNode> map, string key)
     {
-        if (!map.TryGetValue(key, out var node)) return false;
+        if (!map.TryGetValue(key, out var node))
+        {
+            return false;
+        }
+
         var value = Word(Scalar(node));
-        if (value is not ("yes" or "no")) Error(Line(node), $"Use yes or no for {key}.");
+        if (value is not ("yes" or "no"))
+        {
+            Error(Line(node), $"Use yes or no for {key}.");
+        }
+
         return value == "yes";
     }
 
@@ -46,20 +76,34 @@ internal sealed partial class Reader
     {
         if (node is YamlSequenceNode list)
         {
-            foreach (var item in list) yield return new Entry(Scalar(item), Line(item), item);
+            foreach (var item in list)
+            {
+                yield return new Entry(Scalar(item), Line(item), item);
+            }
         }
-        else yield return new Entry(Scalar(node), Line(node), node);
+        else
+        {
+            yield return new Entry(Scalar(node), Line(node), node);
+        }
     }
 
     private IEnumerable<Entry> Pairs(YamlNode? node, string label)
     {
-        if (node is null or YamlScalarNode { Value: null or "" }) yield break;
+        if (node is null or YamlScalarNode { Value: null or "" })
+        {
+            yield break;
+        }
+
         if (node is not YamlMappingNode map)
         {
             Error(Line(node), $"Expected names and values under '{label}'.");
             yield break;
         }
-        foreach (var (key, value) in map.Children) yield return new Entry(Scalar(key), Line(key), value);
+
+        foreach (var (key, value) in map.Children)
+        {
+            yield return new Entry(Scalar(key), Line(key), value);
+        }
     }
 
     private Dictionary<string, YamlNode> Block(YamlNode node, string label, params string[] words)
@@ -68,14 +112,20 @@ internal sealed partial class Reader
         foreach (var entry in Pairs(node, label))
         {
             var key = Word(entry.Name);
-            if (!words.Contains(key) && !(words.Contains("Options of ") && key.StartsWith("Options of ", StringComparison.Ordinal)))
+            var fieldOptions = words.Contains("Options of ") && key.StartsWith("Options of ", StringComparison.Ordinal);
+            if (!words.Contains(key) && !fieldOptions)
             {
-                Unknown(entry.Line, $"word in '{label}'", entry.Name,
-                    words.Concat(Aliases.Where(pair => words.Contains(pair.Value)).Select(pair => pair.Key)));
+                var aliases = Aliases.Where(pair => words.Contains(pair.Value)).Select(pair => pair.Key);
+                Unknown(entry.Line, $"word in '{label}'", entry.Name, words.Concat(aliases));
                 continue;
             }
-            if (!result.TryAdd(key, entry.Value)) Error(entry.Line, $"Repeated '{key}' in '{label}'.");
+
+            if (!result.TryAdd(key, entry.Value))
+            {
+                Error(entry.Line, $"Repeated '{key}' in '{label}'.");
+            }
         }
+
         return result;
     }
 
@@ -89,13 +139,34 @@ internal sealed partial class Reader
     // Suggest only a single edit or a transposition. Never change a name automatically.
     private static bool Close(string left, string right)
     {
-        if (Math.Abs(left.Length - right.Length) > 1) return false;
-        if (left.Length > right.Length) (left, right) = (right, left);
+        if (Math.Abs(left.Length - right.Length) > 1)
+        {
+            return false;
+        }
+
+        if (left.Length > right.Length)
+        {
+            (left, right) = (right, left);
+        }
+
         var i = 0;
-        while (i < left.Length && left[i] == right[i]) i++;
-        if (i == left.Length) return true;
-        if (left.Length != right.Length) return left[i..] == right[(i + 1)..];
-        return left[(i + 1)..] == right[(i + 1)..] ||
-            i + 1 < left.Length && left[i] == right[i + 1] && left[i + 1] == right[i] && left[(i + 2)..] == right[(i + 2)..];
+        while (i < left.Length && left[i] == right[i])
+        {
+            i++;
+        }
+
+        if (i == left.Length)
+        {
+            return true;
+        }
+
+        if (left.Length != right.Length)
+        {
+            return left[i..] == right[(i + 1)..];
+        }
+
+        var substitution = left[(i + 1)..] == right[(i + 1)..];
+        var swapped = i + 1 < left.Length && left[i] == right[i + 1] && left[i + 1] == right[i];
+        return substitution || (swapped && left[(i + 2)..] == right[(i + 2)..]);
     }
 }

@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 namespace FlowBatyr.Files;
 
 internal sealed record Role(string? How, string? Model);
+
 internal sealed record Words(string Text, int Line)
 {
     internal static readonly Regex Slot = new(@"\{([^{}\r\n]+)\}");
@@ -13,16 +14,45 @@ internal sealed record Option(string Hint, Dictionary<string, Words> Cards);
 internal sealed class Definition(string name, int line)
 {
     internal string Name => name;
+
     internal int Line => line;
-    internal string? By { get; init; }
-    internal Type? Floor { get; init; }
-    internal object? Value { get; init; }
-    internal bool Accumulates { get; init; }
-    internal bool Optional { get; init; }
-    internal bool Several { get; init; }
+
+    internal string? By
+    {
+        get; init;
+    }
+
+    internal Type? Floor
+    {
+        get; init;
+    }
+
+    internal object? Value
+    {
+        get; init;
+    }
+
+    internal bool Accumulates
+    {
+        get; init;
+    }
+
+    internal bool Optional
+    {
+        get; init;
+    }
+
+    internal bool Several
+    {
+        get; init;
+    }
+
     internal string[] Fields { get; init; } = [];
+
     internal Dictionary<string, Words> Cards { get; init; } = [];
+
     internal Dictionary<string, Option> Options { get; init; } = [];
+
     internal Dictionary<string, Dictionary<string, Option>> Limits { get; } = [];
 
     internal Words? Template(string who, string? option)
@@ -44,22 +74,45 @@ internal sealed class Definition(string name, int line)
         }
 
         var template = Template(who, value as string);
-        if (template is null) return null;
+        if (template is null)
+        {
+            return null;
+        }
+
         var hidden = false;
         var text = Words.Slot.Replace(template.Text, match =>
         {
             var key = match.Groups[1].Value;
-            if (key == "value") return value.ToString()!;
+            if (key == "value")
+            {
+                return value.ToString()!;
+            }
+
             if (Fields.Contains(key))
-                return value is System.Collections.IDictionary fields ? fields[key]?.ToString() ?? "unknown"
-                    : value.GetType().GetProperty(key)?.GetValue(value)?.ToString() ?? "unknown";
+            {
+                return FieldText(value, key);
+            }
+
             var other = Render(key, value);
-            if (other is null) hidden = true;
+            if (other is null)
+            {
+                hidden = true;
+            }
+
             return other ?? "";
         });
         return hidden ? null : text;
     }
+
+    private static string FieldText(object value, string key)
+    {
+        var field = value is System.Collections.IDictionary fields
+            ? fields[key]
+            : value.GetType().GetProperty(key)?.GetValue(value);
+        return field?.ToString() ?? "unknown";
+    }
 }
 
-internal sealed record FileStep(Definition Fact, List<(Definition Fact, string Code)> Conditions,
-    int Returns, string? Required);
+internal sealed record FileCondition(Definition Fact, string Code);
+
+internal sealed record FileStep(Definition Fact, List<FileCondition> Conditions, int Returns, string? Required);

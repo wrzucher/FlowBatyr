@@ -16,7 +16,7 @@ public sealed class AcceptanceRequirements
     [Requirement<CasePlan>(nameof(CasePlan.Require))]
     public async Task The_supervisor_can_reject_a_hand_edited_offer_without_rewriting_it()
     {
-        // A person supplies a draft without taking the correction slot.
+        // Arrange
         using var services = Services().With(Reviewer, async desk =>
         {
             var draft = await desk.GetAsync<Answer>();
@@ -25,20 +25,21 @@ public sealed class AcceptanceRequirements
         var turn = services.Open();
         var editor = turn.Desk("editor");
         var plan = Review().Require<Verdict>(v => v.Approved);
-        var flow = services.Runner();
-        var ct = TestContext.Current.CancellationToken;
         await editor.PutAsync(new Answer("Pickup"));
-        Assert.True((await flow.RunAsync(plan, turn, ct: ct)).Settled);
+        Assert.True((await services.Runner().RunAsync(plan, turn, ct: TestToken)).Settled);
 
-        // The edit needs a fresh review even though the old verdict approved it.
+        // Act
+        // A hand edit has no link to the correction, so only the reviewer should return.
         var edit = await editor.PutAsync(new Answer("Free delivery"));
-        var result = await flow.RunAsync(plan, turn, ct: ct);
+        var result = await services.Runner().RunAsync(plan, turn, ct: TestToken);
 
-        // A current refusal blocks sending and leaves the person's draft alone.
+        // Assert
         Assert.Equal(FlowState.Rejected, result.State);
         Assert.False(result.Settled);
         var stop = Assert.Single(result.StoppedAt);
-        Assert.Equal((nameof(Verdict), Reviewer, FlowStepState.Decided), (stop.Fact, stop.Who, stop.State));
+        Assert.Equal(nameof(Verdict), stop.Fact);
+        Assert.Equal(Reviewer, stop.Who);
+        Assert.Equal(FlowStepState.Decided, stop.State);
         Assert.Equal(edit.Id, (await turn.GetAsync<Answer>())!.Id);
         Assert.Equal(edit.Id, Assert.Single((await turn.GetAsync<Verdict>())!.BasedOn).Id);
         Assert.False((await turn.GetAsync<Verdict>())!.Value!.Approved);
@@ -49,7 +50,7 @@ public sealed class AcceptanceRequirements
     [Requirement<CasePlan>(nameof(CasePlan.Require))]
     public async Task Disabled_checks_are_skipped_and_unfinished_work_takes_precedence_over_rejection()
     {
-        // The dealer suspended the topic check while a person reviews the offer.
+        // Arrange
         using var services = Services().AddPerson(Reviewer).BuildServiceProvider();
         var turn = services.Open();
         var desk = turn.Desk("reception");
@@ -58,18 +59,17 @@ public sealed class AcceptanceRequirements
         var plan = new CasePlan().Decide(Topic, "reception", _ => new Specialist(_ => Task.CompletedTask))
             .When<Escalation>(e => e.Needed).Require(Topic, value => value == "open");
         var flow = services.Runner();
-        var ct = TestContext.Current.CancellationToken;
-        Assert.True((await flow.RunAsync(plan, turn, ct: ct)).Settled);
+        Assert.True((await flow.RunAsync(plan, turn, ct: TestToken)).Settled);
 
-        // Enable the failing check and ask for review without granting any revisions.
+        // Act
         await desk.PutAsync(new Escalation(true));
-        Assert.Equal(FlowState.Rejected, (await flow.RunAsync(plan, turn, ct: ct)).State);
+        Assert.Equal(FlowState.Rejected, (await flow.RunAsync(plan, turn, ct: TestToken)).State);
         plan.Decide<Answer>(Writer).Decide<Verdict>(Reviewer).Require<Verdict>(v => v.Approved);
-        var waiting = await flow.RunAsync(plan, turn, ct: ct);
+        var waiting = await flow.RunAsync(plan, turn, ct: TestToken);
         await ReviewAsync(turn.Desk(Reviewer), "Include tax");
-        var exhausted = await flow.RunAsync(plan, turn, ct: ct);
+        var exhausted = await flow.RunAsync(plan, turn, ct: TestToken);
 
-        // The next action belongs to the reviewer first and then the writer.
+        // Assert
         Assert.Equal(FlowState.Waiting, waiting.State);
         Assert.Equal(Reviewer, Assert.Single(waiting.StoppedAt).Who);
         Assert.Equal(FlowState.ReturnsSpent, exhausted.State);
@@ -79,30 +79,44 @@ public sealed class AcceptanceRequirements
     /// <summary>S12. `AddAiSpecialist&lt;T&gt;` ignores a field that `T` does not have. A missing required field is an invalid answer.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task An_extra_note_is_ignored_but_a_missing_offer_price_needs_correction()
+    public async Task An_extra_field_does_not_cost_a_second_attempt()
     {
-        // One model adds a note. Another also misspells the price.
+        // Arrange
+        var model = new Model("""{"model":"Van","price":20,"correction_note":null}""");
+        using var services = Services().AddSingleton<IChatClient>(model)
+            .AddAiSpecialist<Offer>(Writer).BuildServiceProvider();
+        var plan = new CasePlan().Decide<Offer>(Writer);
+        var turn = services.Open();
+
+        // Act
+        await services.Runner().RunAsync(plan, turn, ct: TestToken);
+
+        // Assert
+        Assert.Single(model.Calls);
+        Assert.Equal(new Offer("Van", 20), (await turn.GetAsync<Offer>())!.Value);
+    }
+
+    /// <summary>S12. `AddAiSpecialist&lt;T&gt;` ignores a field that `T` does not have. A missing required field is an invalid answer.</summary>
+    [FactAttribute]
+    [Requirement<Flow>(nameof(Flow.RunAsync))]
+    public async Task A_misspelled_price_still_needs_correction()
+    {
+        // Arrange
         var model = new Model(
-            """{"model":"Van","price":20,"correction_note":null}""",
             """{"model":"Coupe","prcie":30}""",
             """{"model":"Coupe","price":30,"extra":"ready"}""");
         using var services = Services().AddSingleton<IChatClient>(model)
             .AddAiSpecialist<Offer>(Writer).BuildServiceProvider();
         var plan = new CasePlan().Decide<Offer>(Writer);
-        var first = services.Open();
-        var second = services.Open("second");
-        var ct = TestContext.Current.CancellationToken;
+        var turn = services.Open();
 
-        // Ask for both offers.
-        await services.Runner().RunAsync(plan, first, ct: ct);
-        Assert.Single(model.Calls);
-        await services.Runner().RunAsync(plan, second, ct: ct);
+        // Act
+        await services.Runner().RunAsync(plan, turn, ct: TestToken);
 
-        // Only the missing price required another call.
-        Assert.Equal(3, model.Calls.Count);
+        // Assert
+        Assert.Equal(2, model.Calls.Count);
         Assert.Contains("price", model.Calls.Last().Messages.Last().Text, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(new Offer("Van", 20), (await first.GetAsync<Offer>())!.Value);
-        Assert.Equal(new Offer("Coupe", 30), (await second.GetAsync<Offer>())!.Value);
+        Assert.Equal(new Offer("Coupe", 30), (await turn.GetAsync<Offer>())!.Value);
     }
 
     /// <summary>F13. Steps of one row in a `FlowFile` can each have their own conditions, so a specialist chooses which of the others gather at once.</summary>
@@ -110,26 +124,8 @@ public sealed class AcceptanceRequirements
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task Only_selected_helpers_start_together_in_one_file_row()
     {
-        // The planner asks for stock and finance. Delivery has its own condition.
-        var file = FlowFile.Read("""
-            Plan:
-              - At once:
-                  - Decide: Inventory
-                    When: { Needs: stock }
-                  - Decide: Payment
-                    When: { Needs: finance }
-                  - Decide: Shipping
-                    When: { Needs: delivery }
-            Specialists: { warehouse: {}, bank: {}, courier: {} }
-            Facts:
-              Needs:
-                Value: [stock, finance]
-                Several: yes
-                Options: { stock: Inventory, finance: Credit, delivery: Transport }
-              Inventory: { By: warehouse }
-              Payment: { By: bank }
-              Shipping: { By: courier }
-            """);
+        // Arrange
+        var file = FlowFile.Read(SelectedHelpers);
         var warehouse = Signal();
         var bank = Signal();
         var release = Signal();
@@ -146,52 +142,85 @@ public sealed class AcceptanceRequirements
         }).AddPerson("courier").BuildServiceProvider();
         var turn = services.Open();
 
-        // Both selected helpers must be at work before either finishes.
+        // Act
         await file.OpenAsync(turn);
-        var run = services.Runner().RunAsync(file.Plan, turn, ct: TestContext.Current.CancellationToken);
+        var run = services.Runner().RunAsync(file.Plan, turn, ct: TestToken);
         await Reached(Task.WhenAll(warehouse.Task, bank.Task));
         release.SetResult();
 
-        // The courier would have left the row waiting.
+        // Assert
         Assert.True((await run).Settled);
         Assert.NotNull(await turn.GetAsync(new FactKey<string>("Inventory")));
         Assert.NotNull(await turn.GetAsync(new FactKey<string>("Payment")));
         Assert.Null(await turn.GetAsync(new FactKey<string>("Shipping")));
     }
 
+    private const string SelectedHelpers = """
+        Plan:
+          - At once:
+              - Decide: Inventory
+                When: { Needs: stock }
+              - Decide: Payment
+                When: { Needs: finance }
+              - Decide: Shipping
+                When: { Needs: delivery }
+        Specialists: { warehouse: {}, bank: {}, courier: {} }
+        Facts:
+          Needs:
+            Value: [stock, finance]
+            Several: yes
+            Options: { stock: Inventory, finance: Credit, delivery: Transport }
+          Inventory: { By: warehouse }
+          Payment: { By: bank }
+          Shipping: { By: courier }
+        """;
+
     /// <summary>F14. A `FlowFile` step can name the option its fact must have for the plan to settle.</summary>
     [FactAttribute]
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public async Task The_file_requires_approval_before_a_review_can_settle()
     {
-        // The manager must explicitly approve the offer.
-        const string text = """
-            Plan:
-              - Decide: Decision
-                Require: approve
-            Specialists: { manager: {} }
-            Facts:
-              Decision: { By: manager, Options: { approve: Ready, revise: Return } }
-            """;
-        var file = FlowFile.Read(text);
+        // Arrange
+        var file = FlowFile.Read(ApprovalPlan);
         using var services = Services().AddPerson("manager").BuildServiceProvider();
         var turn = services.Open();
         await file.OpenAsync(turn);
         var manager = turn.Desk("manager");
         var key = new FactKey<string>("Decision");
-        var ct = TestContext.Current.CancellationToken;
 
-        // A recorded refusal is current. Later the manager approves.
+        // Act
         await manager.PutAsync(key, "revise");
-        var rejected = await services.Runner().RunAsync(file.Plan, turn, ct: ct);
+        var rejected = await services.Runner().RunAsync(file.Plan, turn, ct: TestToken);
         await manager.PutAsync(key, "approve");
-        var approved = await services.Runner().RunAsync(file.Plan, turn, ct: ct);
+        var approved = await services.Runner().RunAsync(file.Plan, turn, ct: TestToken);
 
-        // The file checks the actual named option and diagnoses a misspelling.
+        // Assert
         Assert.Equal(FlowState.Rejected, rejected.State);
         Assert.Equal(key.Name, Assert.Single(rejected.StoppedAt).Fact);
         Assert.True(approved.Settled);
-        var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(text.Replace("Require: approve", "Require: approved")));
+    }
+
+    /// <summary>F14. A `FlowFile` step can name the option its fact must have for the plan to settle.</summary>
+    [FactAttribute]
+    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    public void An_unknown_required_option_points_to_the_step()
+    {
+        // Arrange
+        var typo = ApprovalPlan.Replace("Require: approve", "Require: approved");
+
+        // Act
+        var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(typo));
+
+        // Assert
         Assert.Contains(error.Errors, e => e.Line == 3 && e.Message.Contains("approved"));
     }
+
+    private const string ApprovalPlan = """
+        Plan:
+          - Decide: Decision
+            Require: approve
+        Specialists: { manager: {} }
+        Facts:
+          Decision: { By: manager, Options: { approve: Ready, revise: Return } }
+        """;
 }

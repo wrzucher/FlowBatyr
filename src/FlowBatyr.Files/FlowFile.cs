@@ -14,10 +14,16 @@ public sealed class FlowFile
     public CasePlan Plan { get; } = new();
 
     /// <summary>Shows only the cards defined by the file, in file order.</summary>
-    public Projections Projections { get; }
+    public Projections Projections
+    {
+        get;
+    }
 
     /// <summary>The original file text.</summary>
-    public string Text { get; }
+    public string Text
+    {
+        get;
+    }
 
     /// <summary>The version of the file used by a model decision.</summary>
     public static FactKey<string> TextFact { get; } = new("FlowFile.Text");
@@ -25,30 +31,48 @@ public sealed class FlowFile
     /// <summary>Reads a plan. Pass the floor types named in the file.</summary>
     public static FlowFile Read(string text, params Type[] floors) => new Reader(floors).Read(text);
 
-    internal FlowFile(string text, Type[] floors, Dictionary<string, Role> roles, Definition[] facts, List<List<FileStep>> rows)
+    internal FlowFile(
+        string text,
+        Type[] floors,
+        Dictionary<string, Role> roles,
+        Definition[] facts,
+        List<List<FileStep>> rows)
     {
         Text = text;
         this.floors = floors;
         this.roles = roles;
         this.facts = facts;
-        Projections = new Projections { FileCards = Present };
+        Projections = new Projections { FileCards = new FileCards(this) };
         foreach (var row in rows)
+        {
             Plan.AtOnce(group =>
             {
-                foreach (var step in row) AddStep(group, step);
+                foreach (var step in row)
+                {
+                    AddStep(group, step);
+                }
             });
+        }
     }
 
     private void AddStep(CasePlan group, FileStep step)
     {
         var who = step.Fact.By!;
         var role = roles[who];
-        group.Decide(new FactKey<object>(step.Fact.Name), who,
+        group.Decide(
+            new FactKey<object>(step.Fact.Name),
+            who,
             role.How is null ? null : services => Specialist(services, who, role));
         foreach (var (fact, code) in step.Conditions)
+        {
             group.When(new FactKey<object>(fact.Name), value => Matches(value, code));
+        }
+
         if (step.Required is { } required)
+        {
             group.Require(new FactKey<object>(step.Fact.Name), value => Matches(value, required));
+        }
+
         group.Returns(step.Returns);
     }
 
@@ -61,12 +85,19 @@ public sealed class FlowFile
         var ai = roles.Where(pair => pair.Value.How is not null).Select(pair => pair.Key).ToArray();
         scope.Declare(TextFact.Name, seenBy: ai);
         foreach (var fact in facts)
+        {
             scope.Declare(fact.Name, fact.Floor, fact.Accumulates, roles.Keys.Where(fact.Visible).ToArray());
+        }
 
         var desk = scope.Desk(TextFact.Name, TextFact);
         await desk.PutAsync(TextFact, Text);
         foreach (var fact in facts)
-            if (fact.Value is { } value) await desk.PutAsync(new FactKey<object>(fact.Name), value);
+        {
+            if (fact.Value is { } value)
+            {
+                await desk.PutAsync(new FactKey<object>(fact.Name), value);
+            }
+        }
     }
 
     private ISpecialist Specialist(IServiceProvider services, string who, Role role)
@@ -75,19 +106,34 @@ public sealed class FlowFile
         IAnswer answer = outputs is [{ Fields.Length: 0, Options.Count: 0, Optional: false } only]
             ? new TextAnswer(new FactKey<string>(only.Name))
             : new FileAnswer(outputs);
-        return AiServices.Create(services, Projections, FileAnswer.Instruction(role.How!, outputs),
-            role.Model, null, _ => answer);
+        return AiServices.Create(
+            services,
+            Projections,
+            FileAnswer.Instruction(role.How!, outputs),
+            role.Model,
+            null,
+            _ => answer);
     }
 
-    private IEnumerable<(Fact, Card)> Present(string who, IEnumerable<Fact> inputs)
+    private sealed class FileCards(FlowFile file) : IFileCards
     {
-        var byName = inputs.ToLookup(f => f.Name);
-        var original = byName[TextFact.Name].LastOrDefault()?.Value as string;
-        var pages = original is not null && original != Text ? Read(original, floors).facts : facts;
-        foreach (var page in pages)
-            foreach (var fact in byName[page.Name])
-                if (fact.Value is { } value && page.Render(who, value) is { } words)
-                    yield return (fact, new Card(page.Name, words));
+        public IEnumerable<PresentedCard> Present(string who, IEnumerable<Fact> inputs)
+        {
+            var byName = inputs.ToLookup(fact => fact.Name);
+            var original = byName[TextFact.Name].LastOrDefault()?.Value as string;
+            var pages = original is not null && original != file.Text ? Read(original, file.floors).facts : file.facts;
+
+            foreach (var page in pages)
+            {
+                foreach (var fact in byName[page.Name])
+                {
+                    if (fact.Value is { } value && page.Render(who, value) is { } words)
+                    {
+                        yield return new PresentedCard(fact, new Card(page.Name, words));
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -101,5 +147,8 @@ public sealed class FlowFileException : Exception
         : base(string.Join(Environment.NewLine, errors.Select(e => $"Line {e.Line}: {e.Message}"))) => Errors = errors;
 
     /// <summary>All problems found while reading the file.</summary>
-    public IReadOnlyList<FlowFileError> Errors { get; }
+    public IReadOnlyList<FlowFileError> Errors
+    {
+        get;
+    }
 }

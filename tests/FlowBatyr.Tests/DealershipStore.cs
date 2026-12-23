@@ -14,12 +14,19 @@ internal sealed class DealershipStore : IFactStore
         return Task.CompletedTask;
     }
 
-    internal Func<StoredFact, Task>? AfterRead { get; init; }
+    internal Func<StoredFact, Task>? AfterRead
+    {
+        get; init;
+    }
 
     public async Task<StoredFact?> LatestAsync(ScopeAddress floor, string name, CancellationToken ct)
     {
         var current = Versions(floor, name).LastOrDefault();
-        if (current is not null && AfterRead is not null) await AfterRead(current);
+        if (current is not null && AfterRead is not null)
+        {
+            await AfterRead(current);
+        }
+
         return current;
     }
 

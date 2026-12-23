@@ -1,5 +1,4 @@
 using ControlBatyr.Requirements;
-using FocusBatyr;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using static FlowBatyr.Tests.Dealership;
@@ -11,51 +10,88 @@ public sealed class RowRequirements
     /// <summary>P5. `CasePlan.When` and `CasePlan.Returns` after `AtOnce` apply to every step of that row, and each step counts its own returns. Several conditions on a step must all hold.</summary>
     [FactAttribute]
     [Requirement<CasePlan>(nameof(CasePlan.When))]
-    public async Task Row_conditions_and_return_limits_apply_to_each_employee_independently()
+    public async Task Both_conditions_must_hold_before_sales_and_service_start()
     {
-        // Sales and service share a gate. The manager also checks the topic before review.
-        var ct = TestContext.Current.CancellationToken;
-        var checks = 0;
-        var drafts = 0;
-        var inspections = 0;
-        using var services = Services().With(Writer, async desk =>
-        {
-            drafts++;
-            await DraftAsync(desk);
-        }).With("mechanic", async desk =>
-        {
-            await desk.GetAsync(WarrantyNote);
-            await desk.PutAsync(new Inspection(++inspections));
-        }).With(Reviewer, async desk =>
-        {
-            await desk.GetAsync<Answer>();
-            Assert.True(++checks <= 2);
-            await desk.PutAsync(new Remark($"Offer {checks}"));
-            if (checks == 2) await desk.PutAsync(WarrantyNote, "Check brakes");
-            await desk.PutAsync(new Verdict(false));
-        }).BuildServiceProvider();
+        // Arrange
+        using var services = Services().AddPerson("mechanic").AddPerson(Reviewer).BuildServiceProvider();
         var turn = services.Open();
         var manager = turn.Desk(Reviewer);
-        var plan = new CasePlan()
+        var plan = SalesAndService();
+
+        // Act
+        var missingClearance = await services.Runner().RunAsync(plan, turn, ct: TestToken);
+        await manager.PutAsync(Topic, "repair");
+        await manager.PutAsync(new Escalation(false));
+        var differentTopic = await services.Runner().RunAsync(plan, turn, ct: TestToken);
+
+        // Assert
+        Assert.True(missingClearance.Settled);
+        Assert.True(differentTopic.Settled);
+        Assert.Null(await turn.GetAsync<Answer>());
+        Assert.Null(await turn.GetAsync<Inspection>());
+    }
+
+    /// <summary>P5. `CasePlan.When` and `CasePlan.Returns` after `AtOnce` apply to every step of that row, and each step counts its own returns. Several conditions on a step must all hold.</summary>
+    [FactAttribute]
+    [Requirement<CasePlan>(nameof(CasePlan.When))]
+    public async Task Service_can_revise_its_inspection_after_sales_spends_its_return()
+    {
+        // Arrange
+        var team = new ReviewTeam();
+        using var services = team.Staff().BuildServiceProvider();
+        var turn = services.Open();
+        var manager = turn.Desk(Reviewer);
+        await manager.PutAsync(new Escalation(false));
+        await manager.PutAsync(Topic, "sale");
+
+        // Act
+        var result = await services.Runner().RunAsync(SalesAndService(), turn, ct: TestToken);
+
+        // Assert
+        Assert.Equal(FlowState.ReturnsSpent, result.State);
+        Assert.Equal(Writer, Assert.Single(result.StoppedAt).Who);
+        Assert.Equal(2, team.Drafts);
+        Assert.Equal(2, team.Inspections);
+    }
+
+    private sealed class ReviewTeam
+    {
+        internal int Drafts;
+        internal int Inspections;
+
+        internal IServiceCollection Staff()
+        {
+            var checks = 0;
+            return Services().With(Writer, async desk =>
+            {
+                Drafts++;
+                await DraftAsync(desk);
+            }).With("mechanic", async desk =>
+            {
+                await desk.GetAsync(WarrantyNote);
+                await desk.PutAsync(new Inspection(++Inspections));
+            }).With(Reviewer, async desk =>
+            {
+                await desk.GetAsync<Answer>();
+                Assert.True(++checks <= 2);
+                await desk.PutAsync(new Remark($"Offer {checks}"));
+                if (checks == 2)
+                {
+                    await desk.PutAsync(WarrantyNote, "Check brakes");
+                }
+
+                await desk.PutAsync(new Verdict(false));
+            });
+        }
+    }
+
+    private static CasePlan SalesAndService()
+    {
+        return new CasePlan()
             .Decide(Topic, Reviewer, _ => new Specialist(d => d.PutAsync(Topic, "sale")))
             .AtOnce(row => row.Decide<Answer>(Writer).Decide<Inspection>("mechanic"))
             .When(Topic, t => t == "sale").When<Escalation>(e => !e.Needed).Returns(1)
             .Decide<Verdict>(Reviewer).When(Topic, t => t == "sale").When<Escalation>(e => !e.Needed);
-
-        // Neither a missing clearance nor a different topic opens the row.
-        var flow = services.Runner();
-        await flow.RunAsync(plan, turn, ct: ct);
-        await manager.PutAsync(Topic, "repair");
-        await manager.PutAsync(new Escalation(false));
-        await flow.RunAsync(plan, turn, ct: ct);
-        Assert.Equal((0, 0), (drafts, inspections));
-        await manager.PutAsync(Topic, "sale");
-        var result = await flow.RunAsync(plan, turn, ct: ct);
-
-        // Sales has spent its return. Service still gets its first correction.
-        Assert.Equal(FlowState.ReturnsSpent, result.State);
-        Assert.Equal(Writer, Assert.Single(result.StoppedAt).Who);
-        Assert.Equal((2, 2), (drafts, inspections));
     }
 
     /// <summary>A1. `CasePlan.AtOnce` seats the unsettled steps of its row together, and the next row starts after all of them have finished.</summary>
@@ -63,7 +99,7 @@ public sealed class RowRequirements
     [Requirement<CasePlan>(nameof(CasePlan.AtOnce))]
     public async Task Both_desks_start_together_and_review_waits_for_the_last_one()
     {
-        // Keep sales busy while the mechanic finishes.
+        // Arrange
         var sales = Signal();
         var release = Signal();
         var inspected = Signal();
@@ -82,13 +118,14 @@ public sealed class RowRequirements
         var plan = new CasePlan().AtOnce(row => row.Decide<Answer>(Writer).Decide<Inspection>("mechanic"))
             .Decide<Verdict>(Reviewer);
 
-        // Inspection alone cannot release the next row.
-        var run = services.Runner().RunAsync(plan, turn, ct: TestContext.Current.CancellationToken);
+        // Act
+        var run = services.Runner().RunAsync(plan, turn, ct: TestToken);
         await Reached(inspected.Task);
-        Assert.Null(await turn.GetAsync<Verdict>());
+        var verdictBeforeSalesFinished = await turn.GetAsync<Verdict>();
         release.SetResult();
 
-        // The supervisor now has both decisions.
+        // Assert
+        Assert.Null(verdictBeforeSalesFinished);
         Assert.True((await run).Settled);
         Assert.NotNull(await turn.GetAsync<Inspection>());
         Assert.NotNull(await turn.GetAsync<Verdict>());
@@ -99,7 +136,7 @@ public sealed class RowRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task A_failed_quote_reaches_the_caller_only_after_the_inspection_is_saved()
     {
-        // The warehouse fails while the mechanic is still working.
+        // Arrange
         var started = Signal();
         var release = Signal();
         var failure = new InvalidOperationException("No quote");
@@ -114,13 +151,13 @@ public sealed class RowRequirements
         var plan = new CasePlan().AtOnce(row => row.Decide<Answer>(Writer).Decide<Inspection>("mechanic"))
             .Decide<Verdict>(Reviewer);
 
-        // Let the mechanic finish after the failure.
-        var run = services.Runner().RunAsync(plan, turn, ct: TestContext.Current.CancellationToken);
+        // Act
+        var run = services.Runner().RunAsync(plan, turn, ct: TestToken);
         await Reached(started.Task);
         Assert.False(run.IsCompleted);
         release.SetResult();
 
-        // The original problem and the successful inspection both survive.
+        // Assert
         Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => run));
         Assert.Equal(1, (await turn.GetAsync<Inspection>())!.Value!.Number);
         Assert.Null(await turn.GetAsync<Verdict>());

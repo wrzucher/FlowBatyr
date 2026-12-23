@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace FlowBatyr.Tests;
 
 internal sealed record Showroom(string Key) : IFloor;
+
 internal sealed record Turn(string Key) : IFloor<Showroom>;
 
 [SeenBy(Dealership.Writer)]
@@ -16,6 +17,7 @@ internal sealed record Remark(string Text);
 internal sealed record Answer(string Text);
 
 internal sealed record Verdict(bool Approved);
+
 internal sealed record Escalation(bool Needed);
 
 internal sealed class Specialist(Func<Desk, Task> decide) : ISpecialist
@@ -42,7 +44,11 @@ internal static class Dealership
     internal static IServiceCollection Services(IFactStore? store = null, Action<Projections>? projections = null)
     {
         var services = new ServiceCollection();
-        if (store is not null) services.AddSingleton(store);
+        if (store is not null)
+        {
+            services.AddSingleton(store);
+        }
+
         return services
             .AddFocusBatyr(typeof(Dealership).Assembly)
             .AddFlowBatyr(projections)
@@ -70,9 +76,15 @@ internal static class Dealership
     internal static async Task ReviewAsync(Desk desk, string? correction = null)
     {
         await desk.GetAsync<Answer>();
-        if (correction is not null) await desk.PutAsync(new Remark(correction));
+        if (correction is not null)
+        {
+            await desk.PutAsync(new Remark(correction));
+        }
+
         await desk.PutAsync(new Verdict(correction is null));
     }
+
+    internal static CancellationToken TestToken => Xunit.TestContext.Current.CancellationToken;
 
     internal static Task Reached(Task signal) =>
         signal.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);

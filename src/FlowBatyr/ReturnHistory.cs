@@ -17,9 +17,10 @@ internal sealed class ReturnHistory(CasePlan plan, Scope scope)
         var spent = 0;
         while (await PreviousAsync(step, decision) is { } previous)
         {
-            if (decision.BasedOn.Any(input => input.Id != Guid.Empty && Refreshes(step, input)
-                && !previous.BasedOn.Any(old => old.Id == input.Id)))
+            if (HasNewInput(step, decision, previous))
+            {
                 break;
+            }
 
             spent++;
             decision = previous;
@@ -28,19 +29,46 @@ internal sealed class ReturnHistory(CasePlan plan, Scope scope)
         return spent;
     }
 
+    private bool HasNewInput(CasePlan.Step step, Fact decision, Fact previous)
+    {
+        foreach (var input in decision.BasedOn)
+        {
+            if (input.Id == Guid.Empty || !Refreshes(step, input))
+            {
+                continue;
+            }
+
+            if (!previous.BasedOn.Any(old => old.Id == input.Id))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private async Task<Fact?> PreviousAsync(CasePlan.Step step, Fact decision)
     {
         // Desk order is not revision order. A newer draft may already cite an older correction.
         Fact? previous = null;
         foreach (var input in decision.BasedOn)
         {
-            if (input.Id == Guid.Empty || input.Author == decision.Author || Refreshes(step, input)) continue;
-            if (previous?.BasedOn.Any(old => old.Id == input.Id) == true) continue;
+            if (input.Id == Guid.Empty || input.Author == decision.Author || Refreshes(step, input))
+            {
+                continue;
+            }
+
+            if (previous?.BasedOn.Any(old => old.Id == input.Id) == true)
+            {
+                continue;
+            }
 
             var feedback = await scope.FindAsync(input.Id);
             var draft = feedback?.BasedOn.LastOrDefault(f => f.Name == decision.Name && f.Id != Guid.Empty);
             if (draft is not null && draft.Id != previous?.Id)
+            {
                 previous = await scope.FindAsync(draft.Id);
+            }
         }
 
         return previous;

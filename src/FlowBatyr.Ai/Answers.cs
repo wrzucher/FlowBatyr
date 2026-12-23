@@ -15,7 +15,11 @@ internal sealed record Decision(string Name, object Value);
 
 internal interface IAnswer
 {
-    ChatResponseFormat Format { get; }
+    ChatResponseFormat Format
+    {
+        get;
+    }
+
     IReadOnlyList<Decision> Read(string text);
 }
 
@@ -46,49 +50,85 @@ internal sealed class StructuredAnswer<T> : IAnswer
     {
         choices = new Choices(facts);
         foreach (var property in typeof(T).GetProperties(BindingFlags.Instance | BindingFlags.Public))
+        {
             if (property.GetCustomAttribute<PutAttribute>() is { } put)
+            {
                 parts.Add((property, put.Name(property)));
+            }
+        }
 
         var schema = Json.GetJsonSchemaAsNode(typeof(T), new JsonSchemaExporterOptions
         {
             TreatNullObliviousAsNonNullable = true,
-            TransformSchemaNode = (context, node) =>
-            {
-                // Ask for the exact shape but tolerate extra fields in a provider's reply.
-                if (node is JsonObject schema && schema.ContainsKey("properties"))
-                    schema["additionalProperties"] = false;
-                if (context.PropertyInfo?.AttributeProvider is not PropertyInfo property) return node;
-                var words = property.GetCustomAttribute<DescriptionAttribute>()
-                    ?? (context.PropertyInfo.AssociatedParameter?.AttributeProvider as ParameterInfo)
-                        ?.GetCustomAttribute<DescriptionAttribute>();
-                if (words is not null)
-                    node["description"] = words.Description;
-                if (choices.For(property) is { } allowed)
-                {
-                    var values = new JsonArray();
-                    foreach (var value in allowed.Distinct()) values.Add(value);
-                    if (node["type"] is JsonArray types && types.Any(t => t?.ToString() == "null"))
-                        values.Add(null);
-                    node["enum"] = values;
-                }
-                return node;
-            }
+            TransformSchemaNode = Describe
         });
         Format = ChatResponseFormat.ForJsonSchema(JsonSerializer.SerializeToElement(schema), "decision");
     }
 
-    public ChatResponseFormat Format { get; }
+    private JsonNode Describe(JsonSchemaExporterContext context, JsonNode node)
+    {
+        // Ask for the exact shape but tolerate extra fields in a provider's reply.
+        if (node is JsonObject schema && schema.ContainsKey("properties"))
+        {
+            schema["additionalProperties"] = false;
+        }
+
+        if (context.PropertyInfo?.AttributeProvider is not PropertyInfo property)
+        {
+            return node;
+        }
+
+        var words = property.GetCustomAttribute<DescriptionAttribute>()
+            ?? (context.PropertyInfo.AssociatedParameter?.AttributeProvider as ParameterInfo)
+                ?.GetCustomAttribute<DescriptionAttribute>();
+        if (words is not null)
+        {
+            node["description"] = words.Description;
+        }
+
+        if (choices.For(property) is { } allowed)
+        {
+            var values = new JsonArray();
+            foreach (var value in allowed.Distinct())
+            {
+                values.Add(value);
+            }
+
+            if (node["type"] is JsonArray types && types.Any(t => t?.ToString() == "null"))
+            {
+                values.Add(null);
+            }
+
+            node["enum"] = values;
+        }
+
+        return node;
+    }
+
+    public ChatResponseFormat Format
+    {
+        get;
+    }
 
     public IReadOnlyList<Decision> Read(string text)
     {
         var value = JsonSerializer.Deserialize<T>(text, Json) ?? throw new ValidationException("The answer is null.");
         choices.Check(value);
         Validator.ValidateObject(value, new ValidationContext(value), validateAllProperties: true);
-        if (parts.Count == 0) return [new(typeof(T).Name, value)];
+        if (parts.Count == 0)
+        {
+            return [new(typeof(T).Name, value)];
+        }
 
         var decisions = new List<Decision>();
         foreach (var (property, name) in parts)
-            if (property.GetValue(value) is { } part) decisions.Add(new(name, part));
+        {
+            if (property.GetValue(value) is { } part)
+            {
+                decisions.Add(new(name, part));
+            }
+        }
+
         return decisions;
     }
 }

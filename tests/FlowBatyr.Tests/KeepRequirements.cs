@@ -13,49 +13,25 @@ public sealed class KeepRequirements
     [Requirement<Flow>(nameof(Flow.KeepAsync))]
     public async Task Live_quotes_follow_the_buyer_and_release_old_desks()
     {
-        // Hold one draft while the buyer changes the request again.
+        // Arrange
         var thinking = Signal();
         var release = Signal();
         var desks = new List<WeakReference<Desk>>();
         var updates = Enumerable.Range(0, 102).Select(_ => Signal()).ToArray();
-        using var services = Services().With(Writer, async desk =>
-        {
-            // Let the previous model call unwind even when another request is already queued.
-            await Task.Yield();
-            desks.Add(new(desk));
-            var text = (await desk.GetAsync<Request>())!.Value!.Text;
-            if (text == "pending")
-            {
-                thinking.SetResult();
-                await release.Task;
-            }
-            await desk.PutAsync(new Answer(text));
-        }).BuildServiceProvider();
+        using var services = Services()
+            .With(Writer, desk => DraftWhenReleasedAsync(desk, desks, thinking, release.Task))
+            .BuildServiceProvider();
         var turn = services.Open();
         var buyer = turn.Desk(Customer);
         await buyer.PutAsync(new Request("0"));
-        var index = 0;
-        var screen = new Screen(step =>
-        {
-            if (step.State == FlowStepState.Decided) updates[index++].SetResult();
-        });
-        var live = services.Runner().KeepAsync(new CasePlan().Decide<Answer>(Writer), turn, screen,
-            TestContext.Current.CancellationToken);
+        var plan = new CasePlan().Decide<Answer>(Writer);
+        var live = services.Runner().KeepAsync(plan, turn, CompletionScreen(updates), TestToken);
 
-        // The canceled draft must never reach the screen.
-        await Reached(updates[0].Task);
-        await buyer.PutAsync(new Request("pending"));
-        await Reached(thinking.Task);
-        await buyer.PutAsync(new Request("1"));
-        release.SetResult();
-        await Reached(updates[1].Task);
-        for (var i = 2; i <= 100; i++)
-        {
-            await buyer.PutAsync(new Request(i.ToString()));
-            await Reached(updates[i].Task);
-        }
+        // Act
+        await ChangeRequestsAsync(buyer, updates, thinking.Task, release);
 
-        // Old desks can die while the conversation and its current watch remain live.
+        // Assert
+        // Old desks can die while the current watch is still live.
         GC.Collect();
         Assert.DoesNotContain(desks.Take(90), reference => reference.TryGetTarget(out _));
         await buyer.PutAsync(new Request("101"));
@@ -66,40 +42,104 @@ public sealed class KeepRequirements
         await Reached(live);
     }
 
+    private static async Task ChangeRequestsAsync(
+        Desk buyer,
+        TaskCompletionSource[] updates,
+        Task thinking,
+        TaskCompletionSource release)
+    {
+        await Reached(updates[0].Task);
+        await buyer.PutAsync(new Request("pending"));
+        await Reached(thinking);
+        await buyer.PutAsync(new Request("1"));
+        release.SetResult();
+        await Reached(updates[1].Task);
+        for (var i = 2; i <= 100; i++)
+        {
+            await buyer.PutAsync(new Request(i.ToString()));
+            await Reached(updates[i].Task);
+        }
+    }
+
+    private static async Task DraftWhenReleasedAsync(
+        Desk desk,
+        List<WeakReference<Desk>> desks,
+        TaskCompletionSource thinking,
+        Task release)
+    {
+        // Let the previous model call unwind even when another request is already queued.
+        await Task.Yield();
+        desks.Add(new(desk));
+        var text = (await desk.GetAsync<Request>())!.Value!.Text;
+        if (text == "pending")
+        {
+            thinking.SetResult();
+            await release;
+        }
+
+        await desk.PutAsync(new Answer(text));
+    }
+
+    private static Screen CompletionScreen(TaskCompletionSource[] updates)
+    {
+        var index = 0;
+        return new Screen(step =>
+        {
+            if (step.State == FlowStepState.Decided)
+            {
+                updates[index++].SetResult();
+            }
+        });
+    }
+
     /// <summary>K2. `Flow.KeepAsync` seats only the specialists affected by a change. A write that is on nobody's desk seats nobody.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.KeepAsync))]
     public async Task Only_the_consultant_reacts_to_a_changed_request()
     {
-        // The manager's decision is independent of the buyer's words.
-        var quotes = 0;
-        var checks = 0;
-        var changed = Signal();
-        using var services = Services().With("manager", async desk =>
-        {
-            checks++;
-            await desk.PutAsync(new Escalation(false));
-        }).With(Writer, async desk =>
-        {
-            quotes++;
-            await DraftAsync(desk);
-            if (quotes == 2) changed.TrySetResult();
-        }).BuildServiceProvider();
+        // Arrange
+        var office = new QuoteAfterClearance();
+        using var services = office.Staff().BuildServiceProvider();
         var turn = services.Open();
         var plan = new CasePlan().Decide<Escalation>("manager").Decide<Answer>(Writer);
         var buyer = turn.Desk(Customer);
-        var live = services.Runner().KeepAsync(plan, turn, ct: TestContext.Current.CancellationToken);
+        var live = services.Runner().KeepAsync(plan, turn, ct: TestToken);
 
-        // A private topic is followed by a request the consultant sees.
+        // Act
         await buyer.PutAsync(Topic, "internal");
         await buyer.PutAsync(new Request("Delivery"));
-        await Reached(changed.Task);
+        await Reached(office.Changed.Task);
         turn.Cancel();
         await Reached(live);
 
-        // The manager was left alone and only one new quote was needed.
-        Assert.Equal((1, 2), (checks, quotes));
+        // Assert
+        Assert.Equal(1, office.Checks);
+        Assert.Equal(2, office.Quotes);
         Assert.Equal("Delivery", (await turn.GetAsync<Answer>())!.Value!.Text);
+    }
+
+    private sealed class QuoteAfterClearance
+    {
+        internal int Quotes;
+        internal int Checks;
+        internal readonly TaskCompletionSource Changed = Signal();
+
+        internal IServiceCollection Staff()
+        {
+            return Services().With("manager", async desk =>
+            {
+                Checks++;
+                await desk.PutAsync(new Escalation(false));
+            }).With(Writer, async desk =>
+            {
+                Quotes++;
+                await DraftAsync(desk);
+                if (Quotes == 2)
+                {
+                    Changed.TrySetResult();
+                }
+            });
+        }
     }
 
     /// <summary>K3. `Flow.KeepAsync` whose plan spent its returns seats nobody until a change arrives from outside the plan.</summary>
@@ -107,33 +147,54 @@ public sealed class KeepRequirements
     [Requirement<Flow>(nameof(Flow.KeepAsync))]
     public async Task An_exhausted_quote_stays_stopped_until_the_buyer_changes_it()
     {
-        // The supervisor leaves unlinked remarks. Only the live run knows the spent count.
-        var reviews = 0;
-        var refreshed = Signal();
-        using var services = Services().With(Reviewer, async desk =>
-        {
-            Assert.True(++reviews <= 3);
-            if (reviews < 3) await desk.PutAsync(new Remark($"Correction {reviews}"));
-            var draft = await desk.GetAsync<Answer>();
-            if (reviews == 3) Assert.Contains("Van", draft!.Value!.Text);
-            await desk.PutAsync(new Verdict(reviews == 3));
-            if (reviews == 3) refreshed.SetResult();
-        }).BuildServiceProvider();
+        // Arrange
+        var office = new RejectTwice();
+        using var services = office.Staff().BuildServiceProvider();
         var turn = services.Open();
         var buyer = turn.Desk(Customer);
         await buyer.PutAsync(new Request("Coupe"));
 
-        // A second rejection spends the allowance. Only the next buyer request releases it.
-        var live = services.Runner().KeepAsync(Review(), turn, ct: TestContext.Current.CancellationToken);
-        Assert.Equal(2, reviews);
+        // Act
+        var live = services.Runner().KeepAsync(Review(), turn, ct: TestToken);
+        Assert.Equal(2, office.Reviews);
         Assert.False(live.IsCompleted);
         await buyer.PutAsync(new Request("Van"));
-        await Reached(refreshed.Task);
+        await Reached(office.Refreshed.Task);
         turn.Cancel();
         await Reached(live);
 
-        // No extra review was triggered by the supervisor's own writes.
-        Assert.Equal(3, reviews);
+        // Assert
+        Assert.Equal(3, office.Reviews);
+    }
+
+    private sealed class RejectTwice
+    {
+        internal int Reviews;
+        internal readonly TaskCompletionSource Refreshed = Signal();
+
+        internal IServiceCollection Staff()
+        {
+            return Services().With(Reviewer, async desk =>
+            {
+                Assert.True(++Reviews <= 3);
+                if (Reviews < 3)
+                {
+                    await desk.PutAsync(new Remark($"Correction {Reviews}"));
+                }
+
+                var draft = await desk.GetAsync<Answer>();
+                if (Reviews == 3)
+                {
+                    Assert.Contains("Van", draft!.Value!.Text);
+                }
+
+                await desk.PutAsync(new Verdict(Reviews == 3));
+                if (Reviews == 3)
+                {
+                    Refreshed.SetResult();
+                }
+            });
+        }
     }
 
     /// <summary>K4. `Flow.KeepAsync` continues when the decision it waits for is recorded, even if no other specialist sees that fact.</summary>
@@ -141,7 +202,7 @@ public sealed class KeepRequirements
     [Requirement<Flow>(nameof(Flow.KeepAsync))]
     public async Task A_persons_first_null_decision_releases_the_row_even_without_readers()
     {
-        // Two people and a consultant share a row. Nobody reads the people's decisions.
+        // Arrange
         var finished = Signal();
         using var services = Services().AddPerson("manager").AddPerson(Reviewer)
             .With("dispatch", async desk =>
@@ -153,20 +214,19 @@ public sealed class KeepRequirements
             .Decide<Answer>(Writer).Decide<Verdict>(Reviewer)).Decide(Topic, "dispatch");
         var turn = services.Open();
         var flow = services.Runner();
-        var ct = TestContext.Current.CancellationToken;
-        var waiting = await flow.RunAsync(plan, turn, ct: ct);
+        var waiting = await flow.RunAsync(plan, turn, ct: TestToken);
         Assert.Equal(["manager", Reviewer], waiting.StoppedAt.Select(s => s.Who));
 
-        // The last person deliberately records an empty verdict.
+        // Act
         await turn.Desk("manager").PutAsync(new Escalation(false));
-        var live = flow.KeepAsync(plan, turn, ct: ct);
+        var live = flow.KeepAsync(plan, turn, ct: TestToken);
         Assert.Null(await turn.GetAsync(Topic));
         await turn.Desk(Reviewer).PutAsync<Verdict>(null);
         await Reached(finished.Task);
         turn.Cancel();
         await Reached(live);
 
-        // Dispatch saw the row complete.
+        // Assert
         Assert.Equal("ready", (await turn.GetAsync(Topic))!.Value);
     }
 
@@ -175,20 +235,10 @@ public sealed class KeepRequirements
     [Requirement<Flow>(nameof(Flow.KeepAsync))]
     public async Task A_change_after_the_first_condition_was_read_is_pending_for_the_next_pass()
     {
-        // Pause the last condition after the runner has passed the sales desk.
-        var passedSales = false;
-        var reading = Signal();
-        var release = Signal();
-        var store = new DealershipStore
-        {
-            AfterRead = async fact =>
-            {
-                if (passedSales && fact.Name == nameof(Escalation) && reading.TrySetResult())
-                    await release.Task;
-            }
-        };
+        // Arrange
+        var pause = new SalesPause();
         var quoted = Signal();
-        using var services = Services(store).With(Writer, async desk =>
+        using var services = Services(pause.Store()).With(Writer, async desk =>
         {
             await DraftAsync(desk);
             quoted.SetResult();
@@ -197,24 +247,49 @@ public sealed class KeepRequirements
         var buyer = turn.Desk(Customer);
         await buyer.PutAsync(Topic, "repair");
         await buyer.PutAsync(new Escalation(false));
-        var plan = new CasePlan().Decide<Answer>(Writer).When(Topic, value =>
-        {
-            passedSales = true;
-            return value == "sale";
-        }).Decide<Verdict>(Reviewer).When<Escalation>(e => e.Needed);
+        var plan = pause.Plan();
 
-        // Neither condition is on a specialist's desk. Both writes land during the same read.
-        var live = services.Runner().KeepAsync(plan, turn, ct: TestContext.Current.CancellationToken);
-        await Reached(reading.Task);
+        // Act
+        var live = services.Runner().KeepAsync(plan, turn, ct: TestToken);
+        await Reached(pause.Reading.Task);
+        // Both changes arrive after sales has already checked its condition.
         await buyer.PutAsync(Topic, "parts");
         await buyer.PutAsync(Topic, "sale");
-        release.SetResult();
+        pause.Release.SetResult();
 
-        // The final topic opens sales without a third message.
+        // Assert
         await Reached(quoted.Task);
         turn.Cancel();
         await Reached(live);
         Assert.NotNull(await turn.GetAsync<Answer>());
+    }
+
+    private sealed class SalesPause
+    {
+        internal readonly TaskCompletionSource Reading = Signal();
+        internal readonly TaskCompletionSource Release = Signal();
+        private bool passedSales;
+
+        internal CasePlan Plan() => new CasePlan()
+            .Decide<Answer>(Writer).When(Topic, CheckTopic)
+            .Decide<Verdict>(Reviewer).When<Escalation>(e => e.Needed);
+
+        private bool CheckTopic(string topic)
+        {
+            passedSales = true;
+            return topic == "sale";
+        }
+
+        internal DealershipStore Store() => new()
+        {
+            AfterRead = async fact =>
+            {
+                if (passedSales && fact.Name == nameof(Escalation) && Reading.TrySetResult())
+                {
+                    await Release.Task;
+                }
+            }
+        };
     }
 
     /// <summary>K6. `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions.</summary>
@@ -222,30 +297,33 @@ public sealed class KeepRequirements
     [Requirement<Flow>(nameof(Flow.KeepAsync))]
     public async Task The_host_restarts_a_failed_review_without_repeating_the_draft()
     {
-        // The supervisor fails once.
+        // Arrange
         var failure = new InvalidOperationException("Review unavailable");
         var checks = 0;
         var approved = Signal();
         using var services = Services().With(Reviewer, async desk =>
         {
-            if (++checks == 1) throw failure;
+            if (++checks == 1)
+            {
+                throw failure;
+            }
+
             await ReviewAsync(desk);
             approved.SetResult();
         }).BuildServiceProvider();
         var turn = services.Open();
         var flow = services.Runner();
-        var ct = TestContext.Current.CancellationToken;
 
-        // The host chooses when to reopen the review.
+        // Act
         Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            flow.KeepAsync(Review(), turn, ct: ct)));
+            flow.KeepAsync(Review(), turn, ct: TestToken)));
         var draft = await turn.GetAsync<Answer>();
-        var live = flow.KeepAsync(Review(), turn, ct: ct);
+        var live = flow.KeepAsync(Review(), turn, ct: TestToken);
         await Reached(approved.Task);
         turn.Cancel();
         await Reached(live);
 
-        // The supervisor approved the same draft on the second attempt.
+        // Assert
         Assert.Equal(2, checks);
         Assert.Equal(draft!.Id, Assert.Single((await turn.GetAsync<Verdict>())!.BasedOn).Id);
     }
@@ -255,7 +333,7 @@ public sealed class KeepRequirements
     [Requirement<Flow>(nameof(Flow.KeepAsync))]
     public async Task The_caller_cancels_the_watch_but_closing_the_conversation_ends_it_normally()
     {
-        // One conversation is idle. The other is still drafting.
+        // Arrange
         var thinking = Signal();
         var release = Signal();
         using var services = Services().With(Writer, async desk =>
@@ -265,19 +343,18 @@ public sealed class KeepRequirements
             await DraftAsync(desk);
         }).AddPerson(Reviewer).BuildServiceProvider();
         var flow = services.Runner();
-        var ct = TestContext.Current.CancellationToken;
-        using var caller = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
         var idle = flow.KeepAsync(new CasePlan().Decide<Verdict>(Reviewer), services.Open(), ct: caller.Token);
         var turn = services.Open("busy");
-        var busy = flow.KeepAsync(Review(), turn, ct: ct);
+        var busy = flow.KeepAsync(Review(), turn, ct: TestToken);
         await Reached(thinking.Task);
 
-        // The operator leaves the screen and the buyer closes the other conversation.
+        // Act
         caller.Cancel();
         turn.Cancel();
         release.SetResult();
 
-        // Only the operator's call reports cancellation.
+        // Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => idle);
         await Reached(busy);
         Assert.Null(await turn.GetAsync<Answer>());
@@ -288,37 +365,63 @@ public sealed class KeepRequirements
     [Requirement<Flow>(nameof(Flow.KeepAsync))]
     public async Task The_clerk_resumes_when_the_missing_stock_arrives()
     {
-        // The clerk takes an empty slot. A person at the next desk takes nothing.
-        var waiting = Signal();
-        var ready = Signal();
-        var seats = 0;
-        var people = 0;
-        using var services = Services().With(Writer, async desk =>
-        {
-            seats++;
-            if (await desk.GetAsync<Stock>() is { Value: { } stock })
-                await desk.PutAsync(new Answer(stock.Model));
-        }).AddPerson(Reviewer).BuildServiceProvider();
+        // Arrange
+        var office = new WaitForStock();
+        using var services = office.Staff().BuildServiceProvider();
         var turn = services.Open();
         var plan = new CasePlan().AtOnce(row => row.Decide<Answer>(Writer).Decide<Verdict>(Reviewer));
-        var screen = new Screen(step =>
-        {
-            if (step.Who == Reviewer && step.State == FlowStepState.Waiting) people++;
-            if (step.Who == Writer && step.State == FlowStepState.Waiting) waiting.TrySetResult();
-            if (step.State == FlowStepState.Decided) ready.TrySetResult();
-        });
+        var screen = office.Observe();
 
-        // The warehouse supplies the missing car.
-        var live = services.Runner().KeepAsync(plan, turn, screen, TestContext.Current.CancellationToken);
-        await Reached(waiting.Task);
+        // Act
+        var live = services.Runner().KeepAsync(plan, turn, screen, TestToken);
+        await Reached(office.Waiting.Task);
         await turn.Desk("warehouse").PutAsync(new Stock("Coupe"));
-        await Reached(ready.Task);
+        await Reached(office.Ready.Task);
         turn.Cancel();
         await Reached(live);
 
-        // Only the clerk returned to work.
-        Assert.Equal((2, 1), (seats, people));
+        // Assert
+        Assert.Equal(2, office.Seats);
+        Assert.Equal(1, office.People);
         Assert.Equal("Coupe", (await turn.GetAsync<Answer>())!.Value!.Text);
+    }
+
+    private sealed class WaitForStock
+    {
+        internal readonly TaskCompletionSource Waiting = Signal();
+        internal readonly TaskCompletionSource Ready = Signal();
+        internal int Seats;
+        internal int People;
+
+        internal IServiceCollection Staff()
+        {
+            return Services().With(Writer, async desk =>
+            {
+                Seats++;
+                if (await desk.GetAsync<Stock>() is { Value: { } stock })
+                {
+                    await desk.PutAsync(new Answer(stock.Model));
+                }
+            }).AddPerson(Reviewer);
+        }
+
+        internal Screen Observe() => new Screen(step =>
+            {
+                if (step.Who == Reviewer && step.State == FlowStepState.Waiting)
+                {
+                    People++;
+                }
+
+                if (step.Who == Writer && step.State == FlowStepState.Waiting)
+                {
+                    Waiting.TrySetResult();
+                }
+
+                if (step.State == FlowStepState.Decided)
+                {
+                    Ready.TrySetResult();
+                }
+            });
     }
 
     [SeenBy(Writer)]

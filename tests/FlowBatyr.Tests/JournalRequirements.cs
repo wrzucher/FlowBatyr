@@ -1,6 +1,5 @@
 using ControlBatyr.Requirements;
 using FlowBatyr.Ai;
-using FocusBatyr;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -13,34 +12,54 @@ public sealed class JournalRequirements
     /// <summary>J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the request options with the schema, the raw answer, the usage, and the duration.</summary>
     [FactAttribute]
     [Requirement<IAiJournal>(nameof(IAiJournal.RecordAsync))]
-    public async Task Every_attempt_preserves_its_cards_messages_usage_and_raw_reply()
+    public async Task The_journal_preserves_each_attempt_and_its_usage()
     {
-        // Sales corrects an incomplete offer.
+        // Arrange
         var model = new Model("{}", """{"model":"Van","price":20}""");
         var journal = new Journal();
-        using var services = Services(projections: p => p.Show<Request>(Writer, r => r.Text))
-            .AddKeyedSingleton<IChatClient>("sales", model).AddSingleton<IAiJournal>(journal)
-            .AddAiSpecialist<Offer>(Writer, model: "sales", options: new ChatOptions
-            {
-                Temperature = 0.4f, AdditionalProperties = new() { ["state"] = new object() },
-                RawRepresentationFactory = _ => new object()
-            }).BuildServiceProvider();
+        using var services = OfferDesk(model, journal);
         var turn = services.Open();
         await turn.Desk(Customer).PutAsync(new Request("Van"));
 
-        // Review both calls after the quote is ready.
-        await services.Runner().RunAsync(new CasePlan().Decide<Offer>(Writer), turn, ct: TestContext.Current.CancellationToken);
+        // Act
+        await services.Runner().RunAsync(new CasePlan().Decide<Offer>(Writer), turn, ct: TestToken);
 
-        // The first entry still has its original two messages.
+        // Assert
         Assert.Equal([1, 2], journal.Select(call => call.Attempt));
         Assert.Equal([2, 4], journal.Select(call => call.Messages.Count));
         Assert.Equal(["{}", """{"model":"Van","price":20}"""], journal.Select(call => call.Answer));
         foreach (var call in journal)
         {
-            Assert.Equal((Writer, "sales"), (call.Who, call.Model));
+            Assert.Equal(Writer, call.Who);
+            Assert.Equal("sales", call.Model);
             Assert.Equal(new Card(nameof(Request), "Van"), Assert.Single(call.Cards));
             var sent = model.Calls[call.Attempt - 1].Messages;
-            Assert.Equal(sent.Select(m => (m.Role, m.Text)), call.Messages.Select(m => (m.Role, m.Text)));
+            Assert.Equal(sent.Select(m => m.Role), call.Messages.Select(m => m.Role));
+            Assert.Equal(sent.Select(m => m.Text), call.Messages.Select(m => m.Text));
+            Assert.Equal(10, call.Usage!.InputTokenCount);
+            Assert.Equal(4, call.Usage.OutputTokenCount);
+            Assert.True(call.Duration >= TimeSpan.Zero);
+        }
+    }
+
+    /// <summary>J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the request options with the schema, the raw answer, the usage, and the duration.</summary>
+    [FactAttribute]
+    [Requirement<IAiJournal>(nameof(IAiJournal.RecordAsync))]
+    public async Task Each_attempt_has_its_own_schema_and_safe_options()
+    {
+        // Arrange
+        var model = new Model("{}", """{"model":"Van","price":20}""");
+        var journal = new Journal();
+        using var services = OfferDesk(model, journal);
+        var turn = services.Open();
+        await turn.Desk(Customer).PutAsync(new Request("Van"));
+
+        // Act
+        await services.Runner().RunAsync(new CasePlan().Decide<Offer>(Writer), turn, ct: TestToken);
+
+        // Assert
+        foreach (var call in journal)
+        {
             var options = model.Calls[call.Attempt - 1].Options!;
             Assert.NotSame(options, call.Options);
             Assert.Equal(0.4f, call.Options.Temperature);
@@ -48,11 +67,25 @@ public sealed class JournalRequirements
             Assert.Equal(options.ResponseFormat, call.Options.ResponseFormat);
             Assert.Null(call.Options.RawRepresentationFactory);
             Assert.Null(call.Options.AdditionalProperties);
-            Assert.Equal(10, call.Usage!.InputTokenCount);
-            Assert.Equal(4, call.Usage.OutputTokenCount);
-            Assert.True(call.Duration >= TimeSpan.Zero);
         }
+
         Assert.NotSame(journal[0].Options, journal[1].Options);
+    }
+
+    private static ServiceProvider OfferDesk(Model model, Journal journal)
+    {
+        var options = new ChatOptions
+        {
+            Temperature = 0.4f,
+            AdditionalProperties = new() { ["state"] = new object() },
+            RawRepresentationFactory = _ => new object()
+        };
+
+        return Services(projections: cards => cards.Show<Request>(Writer, request => request.Text))
+            .AddKeyedSingleton<IChatClient>("sales", model)
+            .AddSingleton<IAiJournal>(journal)
+            .AddAiSpecialist<Offer>(Writer, model: "sales", options: options)
+            .BuildServiceProvider();
     }
 
     /// <summary>J2. `AiCall.Decisions` lists the facts recorded from an accepted answer. `AiCall.Problem` holds the reason of a rejected one.</summary>
@@ -60,7 +93,7 @@ public sealed class JournalRequirements
     [Requirement<AiCall>(nameof(AiCall.Decisions))]
     public async Task Only_an_accepted_review_lists_the_versions_it_recorded()
     {
-        // The first check is missing its verdict.
+        // Arrange
         var model = new Model("{}", """{"verdict":{"approved":true},"note":"Ready","choice":{"code":"A"},"remark":null,"explanation":"OK"}""");
         var journal = new Journal();
         using var services = Services().AddSingleton<IChatClient>(model).AddSingleton<IAiJournal>(journal)
@@ -68,10 +101,10 @@ public sealed class JournalRequirements
         var turn = services.Open();
         await turn.Desk("warehouse").PutAsync(new Catalog([new Car("A")], []));
 
-        // Ask for the corrected review.
-        await services.Runner().RunAsync(new CasePlan().Decide<Verdict>(Writer), turn, ct: TestContext.Current.CancellationToken);
+        // Act
+        await services.Runner().RunAsync(new CasePlan().Decide<Verdict>(Writer), turn, ct: TestToken);
 
-        // Follow the journal IDs to the actual decisions.
+        // Assert
         Assert.Empty(journal[0].Decisions);
         Assert.False(string.IsNullOrWhiteSpace(journal[0].Problem));
         Assert.Contains(journal[0].Problem!, model.Calls[1].Messages.Last().Text);
@@ -86,50 +119,70 @@ public sealed class JournalRequirements
     /// <summary>J3. `IAiJournal` receives a failed or canceled call with its problem, and the failure still reaches the caller. Unknown usage is `null`.</summary>
     [FactAttribute]
     [Requirement<IAiJournal>(nameof(IAiJournal.RecordAsync))]
-    public async Task A_provider_failure_and_a_canceled_call_both_leave_evidence()
+    public async Task A_failed_call_retains_the_provider_error()
     {
-        // The first call fails. The second holds until the caller withdraws.
+        // Arrange
         var failure = new InvalidOperationException("Provider unavailable");
-        var started = Signal();
-        var release = Signal();
-        var attempts = 0;
-        var model = new Model
-        {
-            Respond = async token =>
-            {
-                if (++attempts == 1) throw failure;
-                started.SetResult();
-                await release.Task;
-                token.ThrowIfCancellationRequested();
-                throw new InvalidOperationException("Missing cancellation");
-            }
-        };
+        var model = new Model { Respond = _ => throw failure };
         var journal = new Journal();
         using var services = Services().AddSingleton<IChatClient>(model).AddSingleton<IAiJournal>(journal)
             .AddAiSpecialist(Writer, Sales.Reply).BuildServiceProvider();
         var turn = services.Open();
         var plan = new CasePlan().Decide(Sales.Reply, Writer);
-        var ct = TestContext.Current.CancellationToken;
 
-        // Reception tries again and then cancels.
-        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            services.Runner().RunAsync(plan, turn, ct: ct)));
-        using var caller = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        // Act
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            services.Runner().RunAsync(plan, turn, ct: TestToken));
+
+        // Assert
+        Assert.Same(failure, error);
+        var call = Assert.Single(journal);
+        Assert.Null(call.Answer);
+        Assert.Null(call.Usage);
+        Assert.Empty(call.Decisions);
+        Assert.Equal(failure.Message, call.Problem);
+    }
+
+    /// <summary>J3. `IAiJournal` receives a failed or canceled call with its problem, and the failure still reaches the caller. Unknown usage is `null`.</summary>
+    [FactAttribute]
+    [Requirement<IAiJournal>(nameof(IAiJournal.RecordAsync))]
+    public async Task A_canceled_call_leaves_a_reason_in_the_journal()
+    {
+        // Arrange
+        var started = Signal();
+        var release = Signal();
+        var model = HoldUntilCanceled(started, release.Task);
+        var journal = new Journal();
+        using var services = Services().AddSingleton<IChatClient>(model).AddSingleton<IAiJournal>(journal)
+            .AddAiSpecialist(Writer, Sales.Reply).BuildServiceProvider();
+        var turn = services.Open();
+        var plan = new CasePlan().Decide(Sales.Reply, Writer);
+
+        // Act
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
         var run = services.Runner().RunAsync(plan, turn, ct: caller.Token);
         await Reached(started.Task);
         caller.Cancel();
         release.SetResult();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
 
-        // Neither call supplied an answer or usage.
-        Assert.Equal(2, journal.Count);
-        Assert.Equal(failure.Message, journal[0].Problem);
-        Assert.All(journal, call =>
-        {
-            Assert.False(string.IsNullOrWhiteSpace(call.Problem));
-            Assert.Null(call.Answer);
-            Assert.Null(call.Usage);
-            Assert.Empty(call.Decisions);
-        });
+        // Assert
+        var call = Assert.Single(journal);
+        Assert.Null(call.Answer);
+        Assert.Null(call.Usage);
+        Assert.Empty(call.Decisions);
+        Assert.False(string.IsNullOrWhiteSpace(call.Problem));
     }
+
+    private static Model HoldUntilCanceled(TaskCompletionSource started, Task release) =>
+        new()
+        {
+            Respond = async token =>
+            {
+                started.SetResult();
+                await release;
+                token.ThrowIfCancellationRequested();
+                throw new InvalidOperationException("Missing cancellation");
+            }
+        };
 }

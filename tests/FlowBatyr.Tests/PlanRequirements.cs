@@ -13,25 +13,31 @@ public sealed class PlanRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task The_dealer_seats_each_specialist_at_a_fresh_desk_in_plan_order()
     {
-        // One employee handles two independent decisions before review.
+        // Arrange
         var desks = new List<Desk>();
         using var services = Services().With(Writer, async desk =>
         {
             desks.Add(desk);
-            if (desks.Count == 1) await desk.PutAsync(new Escalation(false));
-            else await DraftAsync(desk);
+            if (desks.Count == 1)
+            {
+                await desk.PutAsync(new Escalation(false));
+            }
+            else
+            {
+                await DraftAsync(desk);
+            }
         }).With(Reviewer, desk =>
         {
             desks.Add(desk);
             return ReviewAsync(desk);
         }).BuildServiceProvider();
 
-        // Complete the sale in order.
+        // Act
         var plan = new CasePlan().Decide<Escalation>(Writer).Decide<Answer>(Writer)
             .Decide<Verdict>(Reviewer).Require<Verdict>(v => v.Approved);
-        var result = await services.Runner().RunAsync(plan, services.Open(), ct: TestContext.Current.CancellationToken);
+        var result = await services.Runner().RunAsync(plan, services.Open(), ct: TestToken);
 
-        // Even the same employee gets a fresh desk.
+        // Assert
         Assert.Equal(FlowState.Settled, result.State);
         Assert.Empty(result.StoppedAt);
         Assert.Equal([Writer, Writer, Reviewer], desks.Select(d => d.Who));
@@ -43,17 +49,17 @@ public sealed class PlanRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task A_second_run_seats_nobody_for_a_current_offer()
     {
-        // Prepare a quote.
+        // Arrange
         using var services = Services().BuildServiceProvider();
         var turn = services.Open();
         var plan = new CasePlan().Decide<Answer>(Writer);
-        await services.Runner().RunAsync(plan, turn, ct: TestContext.Current.CancellationToken);
+        await services.Runner().RunAsync(plan, turn, ct: TestToken);
 
-        // Reopen the quotation screen.
+        // Act
         var reports = new Reports();
-        var result = await services.Runner().RunAsync(plan, turn, reports, ct: TestContext.Current.CancellationToken);
+        var result = await services.Runner().RunAsync(plan, turn, reports, ct: TestToken);
 
-        // No new work was needed.
+        // Assert
         Assert.True(result.Settled);
         Assert.Empty(reports);
     }
@@ -63,15 +69,15 @@ public sealed class PlanRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task An_explicitly_empty_answer_is_a_decision()
     {
-        // The consultant chooses silence.
+        // Arrange
         using var services = Services().BuildServiceProvider();
         var turn = services.Open();
         var silence = await turn.Desk(Writer).PutAsync<Answer>(null);
 
-        // Ask for the reply again.
-        var result = await services.Runner().RunAsync(new CasePlan().Decide<Answer>(Writer), turn, ct: TestContext.Current.CancellationToken);
+        // Act
+        var result = await services.Runner().RunAsync(new CasePlan().Decide<Answer>(Writer), turn, ct: TestToken);
 
-        // The empty decision stands.
+        // Assert
         Assert.True(result.Settled);
         Assert.Equal(silence.Id, (await turn.GetAsync<Answer>())!.Id);
     }
@@ -81,24 +87,25 @@ public sealed class PlanRequirements
     [Requirement<CasePlan>(nameof(CasePlan.When))]
     public async Task Absent_empty_and_nonmatching_conditions_skip_the_consultant()
     {
-        // Only routine enquiries go to the consultant.
+        // Arrange
         using var services = Services().BuildServiceProvider();
         var turn = services.Open();
         var plan = new CasePlan().Decide<Answer>(Writer).When<Escalation>(e => !e.Needed);
         var gate = turn.Desk("reception");
 
-        // Try an unknown, empty and escalated enquiry.
+        // Act
         var reports = new Reports();
-        await services.Runner().RunAsync(plan, turn, reports, ct: TestContext.Current.CancellationToken);
+        await services.Runner().RunAsync(plan, turn, reports, ct: TestToken);
         await gate.PutAsync<Escalation>(null);
-        await services.Runner().RunAsync(plan, turn, reports, ct: TestContext.Current.CancellationToken);
+        await services.Runner().RunAsync(plan, turn, reports, ct: TestToken);
         await gate.PutAsync(new Escalation(true));
-        await services.Runner().RunAsync(plan, turn, reports, ct: TestContext.Current.CancellationToken);
+        await services.Runner().RunAsync(plan, turn, reports, ct: TestToken);
 
-        // Only a definite routine enquiry opens the desk.
-        Assert.Empty(reports);
         await gate.PutAsync(new Escalation(false));
-        await services.Runner().RunAsync(plan, turn, ct: TestContext.Current.CancellationToken);
+        await services.Runner().RunAsync(plan, turn, ct: TestToken);
+
+        // Assert
+        Assert.Empty(reports);
         Assert.NotNull(await turn.GetAsync<Answer>());
     }
 
@@ -107,16 +114,16 @@ public sealed class PlanRequirements
     [Requirement<CasePlan>(nameof(CasePlan.When))]
     public async Task The_named_topic_selects_the_consultant()
     {
-        // The buyer asks about delivery.
+        // Arrange
         using var services = Services().BuildServiceProvider();
         var turn = services.Open();
         await turn.Desk(Customer).PutAsync(Topic, "delivery");
 
-        // Match the named topic.
+        // Act
         var plan = new CasePlan().Decide<Answer>(Writer).When(Topic, value => value == "delivery");
-        await services.Runner().RunAsync(plan, turn, ct: TestContext.Current.CancellationToken);
+        await services.Runner().RunAsync(plan, turn, ct: TestToken);
 
-        // A consultant replied.
+        // Assert
         Assert.NotNull(await turn.GetAsync<Answer>());
     }
 
@@ -125,17 +132,17 @@ public sealed class PlanRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task Escalation_settles_the_plan_without_a_draft_or_verdict()
     {
-        // The enquiry needs a manager.
+        // Arrange
         using var services = Services().AddPerson(Reviewer).BuildServiceProvider();
         var turn = services.Open();
         await turn.Desk("reception").PutAsync(new Escalation(true));
 
-        // Both automated decisions are switched off.
+        // Act
         var plan = new CasePlan().Decide<Answer>(Writer).When<Escalation>(e => !e.Needed)
             .Decide<Verdict>(Reviewer).When<Escalation>(e => !e.Needed);
-        var result = await services.Runner().RunAsync(plan, turn, ct: TestContext.Current.CancellationToken);
+        var result = await services.Runner().RunAsync(plan, turn, ct: TestToken);
 
-        // Hand over without inventing decisions.
+        // Assert
         Assert.True(result.Settled);
         Assert.Null(await turn.GetAsync<Answer>());
         Assert.Null(await turn.GetAsync<Verdict>());
@@ -146,16 +153,17 @@ public sealed class PlanRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task A_plan_supplied_writer_takes_precedence_and_the_registered_reviewer_follows()
     {
-        // A promotion brings its own consultant.
+        // Arrange
         using var services = Services().With(Reviewer, desk => ReviewAsync(desk)).BuildServiceProvider();
         var turn = services.Open();
-        var plan = new CasePlan().Decide(typeof(Answer), Writer,
-            _ => new Specialist(desk => desk.PutAsync(new Answer("Sale")))).Decide<Verdict>(Reviewer);
+        var plan = new CasePlan()
+            .Decide(typeof(Answer), Writer, _ => new Specialist(desk => desk.PutAsync(new Answer("Sale"))))
+            .Decide<Verdict>(Reviewer);
 
-        // The usual supervisor reviews the promotion.
-        await services.Runner().RunAsync(plan, turn, ct: TestContext.Current.CancellationToken);
+        // Act
+        await services.Runner().RunAsync(plan, turn, ct: TestToken);
 
-        // Both assignments were honored.
+        // Assert
         Assert.Equal("Sale", (await turn.GetAsync<Answer>())!.Value!.Text);
         Assert.True((await turn.GetAsync<Verdict>())!.Value!.Approved);
     }
@@ -165,15 +173,15 @@ public sealed class PlanRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task A_missing_reviewer_is_named_before_the_first_offer_is_written()
     {
-        // Nobody covers the review desk.
+        // Arrange
         using var services = Services().BuildServiceProvider();
         var turn = services.Open();
 
-        // Try to open the review.
+        // Act
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            services.Runner().RunAsync(Review(), turn, ct: TestContext.Current.CancellationToken));
+            services.Runner().RunAsync(Review(), turn, ct: TestToken));
 
-        // Reception spots the vacancy before drafting.
+        // Assert
         Assert.Contains(Reviewer, error.Message);
         Assert.Contains(nameof(Verdict), error.Message);
         Assert.Null(await turn.GetAsync<Answer>());
@@ -184,7 +192,7 @@ public sealed class PlanRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task One_plan_serves_two_buyers_at_the_same_time()
     {
-        // Hold the first buyer's quote until the second one is ready.
+        // Arrange
         var firstReady = Signal();
         var resume = Signal();
         using var services = Services().With(Writer, async desk =>
@@ -194,6 +202,7 @@ public sealed class PlanRequirements
                 firstReady.SetResult();
                 await resume.Task;
             }
+
             await DraftAsync(desk);
         }).BuildServiceProvider();
         var first = services.Open();
@@ -201,16 +210,16 @@ public sealed class PlanRequirements
         await first.Desk(Customer).PutAsync(new Request("Coupe"));
         await second.Desk(Customer).PutAsync(new Request("Van"));
 
-        // Share the same plan and runner.
+        // Act
         var plan = new CasePlan().Decide<Answer>(Writer);
         var flow = services.Runner();
-        var pending = flow.RunAsync(plan, first, ct: TestContext.Current.CancellationToken);
-        await firstReady.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        await flow.RunAsync(plan, second, ct: TestContext.Current.CancellationToken);
+        var pending = flow.RunAsync(plan, first, ct: TestToken);
+        await firstReady.Task.WaitAsync(TimeSpan.FromSeconds(10), TestToken);
+        await flow.RunAsync(plan, second, ct: TestToken);
         resume.SetResult();
         await pending;
 
-        // Each buyer receives the right offer.
+        // Assert
         Assert.Equal("Coupe", (await first.GetAsync<Answer>())!.Value!.Text);
         Assert.Equal("Van", (await second.GetAsync<Answer>())!.Value!.Text);
     }
@@ -220,22 +229,22 @@ public sealed class PlanRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task A_reopened_review_resumes_after_the_last_finished_decision()
     {
-        // A supervisor leaves before reviewing the offer.
+        // Arrange
         var store = new DealershipStore();
         Guid draft;
         using (var morning = Services(store).With(Reviewer, _ => throw new InvalidOperationException()).BuildServiceProvider())
         {
             var turn = morning.Open();
-            await Assert.ThrowsAsync<InvalidOperationException>(() => morning.Runner().RunAsync(Review(), turn, ct: TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => morning.Runner().RunAsync(Review(), turn, ct: TestToken));
             draft = (await turn.GetAsync<Answer>())!.Id;
         }
 
-        // A new shift opens the same ledger.
+        // Act
         using var evening = Services(store).With(Reviewer, desk => ReviewAsync(desk)).BuildServiceProvider();
         var reopened = evening.Open();
-        var result = await evening.Runner().RunAsync(Review(), reopened, ct: TestContext.Current.CancellationToken);
+        var result = await evening.Runner().RunAsync(Review(), reopened, ct: TestToken);
 
-        // The supervisor reviewed the original draft.
+        // Assert
         Assert.True(result.Settled);
         Assert.Equal(draft, Assert.Single((await reopened.GetAsync<Verdict>())!.BasedOn).Id);
     }
@@ -245,13 +254,15 @@ public sealed class PlanRequirements
     [Requirement<CasePlan>(nameof(CasePlan.Decide))]
     public void Two_specialists_cannot_own_the_same_fact()
     {
-        // The consultant owns the answer.
+        // Arrange
         var plan = new CasePlan().Decide<Answer>(Writer);
 
-        // A named key targets the same slot.
         var duplicate = new FactKey<string>(nameof(Answer));
 
-        // The conflicting assignment is rejected.
-        Assert.Throws<InvalidOperationException>(() => plan.Decide(duplicate, Reviewer));
+        // Act
+        var error = Assert.Throws<InvalidOperationException>(() => plan.Decide(duplicate, Reviewer));
+
+        // Assert
+        Assert.Contains(nameof(Answer), error.Message);
     }
 }

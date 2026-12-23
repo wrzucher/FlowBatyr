@@ -1,5 +1,4 @@
 using ControlBatyr.Requirements;
-using FocusBatyr;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using static FlowBatyr.Tests.Dealership;
@@ -13,21 +12,23 @@ public sealed class ReturnRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task A_reviewers_remark_becomes_an_input_of_the_revised_answer()
     {
-        // The supervisor requests one correction.
+        // Arrange
         var checks = 0;
         using var services = Services().With(Reviewer, desk =>
             ReviewAsync(desk, ++checks == 1 ? "Include warranty" : null)).BuildServiceProvider();
         var turn = services.Open();
 
-        // The consultant revises the offer.
-        var result = await services.Runner().RunAsync(Review(), turn, ct: TestContext.Current.CancellationToken);
+        // Act
+        var result = await services.Runner().RunAsync(Review(), turn, ct: TestToken);
 
-        // The new offer cites the exact remark.
+        // Assert
         Assert.True(result.Settled);
         Assert.Equal(2, checks);
         var answer = await turn.GetAsync<Answer>();
         Assert.Contains(answer!.BasedOn, f => f.Value is Remark("Include warranty"));
-        Assert.Equal((await turn.GetAsync<Remark>())!.Id, answer.BasedOn.Single(f => f.Name == nameof(Remark)).Id);
+        var remark = await turn.GetAsync<Remark>();
+        var cited = answer.BasedOn.Single(input => input.Name == nameof(Remark));
+        Assert.Equal(remark!.Id, cited.Id);
     }
 
     /// <summary>R2. After the number of returns allowed by `CasePlan.Returns`, `Flow.RunAsync` stops with `ReturnsSpent` and names the step in `FlowResult.StoppedAt`. The last decision and the last remark stay recorded.</summary>
@@ -35,7 +36,7 @@ public sealed class ReturnRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task The_last_rejected_draft_and_remark_survive_exhaustion()
     {
-        // Each review asks for another discount, without citing the draft.
+        // Arrange
         var checks = 0;
         using var services = Services().With(Reviewer, async desk =>
         {
@@ -46,13 +47,15 @@ public sealed class ReturnRequirements
         }).BuildServiceProvider();
         var turn = services.Open();
 
-        // Only two revisions are allowed.
-        var result = await services.Runner().RunAsync(Review(2), turn, ct: TestContext.Current.CancellationToken);
+        // Act
+        var result = await services.Runner().RunAsync(Review(2), turn, ct: TestToken);
 
-        // The third request remains unanswered.
+        // Assert
         Assert.Equal(FlowState.ReturnsSpent, result.State);
         var stopped = Assert.Single(result.StoppedAt);
-        Assert.Equal((Writer, nameof(Answer), 2), (stopped.Who, stopped.Fact, stopped.Returns));
+        Assert.Equal(Writer, stopped.Who);
+        Assert.Equal(nameof(Answer), stopped.Fact);
+        Assert.Equal(2, stopped.Returns);
         Assert.Equal("Discount 2", (await turn.GetAsync<Answer>())!.Value!.Text);
         Assert.Equal("Discount 3", (await turn.GetAsync<Remark>())!.Value!.Text);
     }
@@ -62,7 +65,7 @@ public sealed class ReturnRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task No_revision_is_allowed_by_default()
     {
-        // The supervisor rejects even the first offer.
+        // Arrange
         var checks = 0;
         using var services = Services().With(Reviewer, desk =>
         {
@@ -70,11 +73,11 @@ public sealed class ReturnRequirements
             return ReviewAsync(desk, "No discount");
         }).BuildServiceProvider();
 
-        // The dealer granted no returns.
+        // Act
         var plan = new CasePlan().Decide<Answer>(Writer).Decide<Verdict>(Reviewer);
-        var result = await services.Runner().RunAsync(plan, services.Open(), ct: TestContext.Current.CancellationToken);
+        var result = await services.Runner().RunAsync(plan, services.Open(), ct: TestToken);
 
-        // No second offer was requested.
+        // Assert
         Assert.Equal(FlowState.ReturnsSpent, result.State);
         Assert.Equal(0, Assert.Single(result.StoppedAt).Returns);
     }
@@ -84,31 +87,21 @@ public sealed class ReturnRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task A_new_customer_request_resets_the_allowance_even_with_a_remark()
     {
-        // After the first revision the buyer changes the model during review.
-        var checks = 0;
-        var reviewing = Signal();
-        var resume = Signal();
-        using var services = Services().With(Reviewer, async desk =>
-        {
-            if (++checks == 2)
-            {
-                reviewing.SetResult();
-                await resume.Task;
-            }
-            await ReviewAsync(desk, checks < 4 ? $"Price {checks}" : null);
-        }).BuildServiceProvider();
+        // Arrange
+        var pause = new SecondReview();
+        using var services = Services().With(Reviewer, pause.DecideAsync).BuildServiceProvider();
         var turn = services.Open();
         var buyer = turn.Desk(Customer);
         await buyer.PutAsync(new Request("Coupe"));
         var reports = new Reports();
 
-        // Both changes are visible before the next draft.
-        var run = services.Runner().RunAsync(Review(), turn, reports, ct: TestContext.Current.CancellationToken);
-        await reviewing.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        // Act
+        var run = services.Runner().RunAsync(Review(), turn, reports, ct: TestToken);
+        await Reached(pause.Started.Task);
         await buyer.PutAsync(new Request("Sedan"));
-        resume.SetResult();
+        pause.Resume.SetResult();
 
-        // The sedan gets its own revision.
+        // Assert
         Assert.True((await run).Settled);
         var drafts = reports.Where(s => s.Who == Writer && s.State == FlowStepState.Decided).ToArray();
         Assert.Equal([0, 1, 0, 1], drafts.Select(s => s.Returns));
@@ -117,42 +110,68 @@ public sealed class ReturnRequirements
         Assert.Equal("Sedan Price 3", (await turn.GetAsync<Answer>())!.Value!.Text);
     }
 
+    private sealed class SecondReview
+    {
+        internal readonly TaskCompletionSource Started = Signal();
+        internal readonly TaskCompletionSource Resume = Signal();
+        internal int Attempts;
+
+        internal async Task DecideAsync(FocusBatyr.Desk desk)
+        {
+            if (++Attempts == 2)
+            {
+                Started.SetResult();
+                await Resume.Task;
+            }
+
+            await ReviewAsync(desk, Attempts < 4 ? $"Price {Attempts}" : null);
+        }
+    }
+
     /// <summary>R5. When an input changes while a specialist works, `Flow.RunAsync` seats the specialist again with the new input. The interrupted seat records nothing and spends no return.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task An_input_change_interrupts_the_draft_without_spending_a_return()
     {
-        // Hold the first draft after the consultant has read the request.
-        var reading = Signal();
-        var resume = Signal();
-        var attempts = 0;
-        using var services = Services().With(Writer, async desk =>
-        {
-            var request = await desk.GetAsync<Request>();
-            if (++attempts == 1)
-            {
-                reading.SetResult();
-                await resume.Task;
-            }
-            await desk.PutAsync(new Answer(request!.Value!.Text));
-        }).BuildServiceProvider();
+        // Arrange
+        var pause = new FirstDraft();
+        using var services = Services().With(Writer, pause.DecideAsync).BuildServiceProvider();
         var turn = services.Open();
         await turn.Desk(Customer).PutAsync(new Request("Blue"));
         var reports = new Reports();
 
-        // The buyer changes colour before the consultant saves.
-        var run = services.Runner().RunAsync(new CasePlan().Decide<Answer>(Writer), turn, reports, ct: TestContext.Current.CancellationToken);
-        await reading.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        // Act
+        var run = services.Runner().RunAsync(new CasePlan().Decide<Answer>(Writer), turn, reports, ct: TestToken);
+        await Reached(pause.Started.Task);
         await turn.Desk(Customer).PutAsync(new Request("Red"));
         Assert.Null(await turn.GetAsync<Answer>());
-        resume.SetResult();
+        pause.Resume.SetResult();
 
-        // Only the fresh offer was accepted.
+        // Assert
         Assert.True((await run).Settled);
-        Assert.Equal(2, attempts);
+        Assert.Equal(2, pause.Attempts);
         Assert.Equal("Red", (await turn.GetAsync<Answer>())!.Value!.Text);
         Assert.Single(reports, s => s.State == FlowStepState.Interrupted);
         Assert.All(reports, s => Assert.Equal(0, s.Returns));
+    }
+
+    private sealed class FirstDraft
+    {
+        internal readonly TaskCompletionSource Started = Signal();
+        internal readonly TaskCompletionSource Resume = Signal();
+        internal int Attempts;
+
+        internal async Task DecideAsync(FocusBatyr.Desk desk)
+        {
+            var request = await desk.GetAsync<Request>();
+            if (++Attempts == 1)
+            {
+                Started.SetResult();
+                await Resume.Task;
+            }
+
+            await desk.PutAsync(new Answer(request!.Value!.Text));
+        }
     }
 
     /// <summary>R6. A verdict recorded for an earlier version of an answer does not settle the plan: `Flow.RunAsync` has the current version checked before it returns `Settled`.</summary>
@@ -160,7 +179,7 @@ public sealed class ReturnRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task An_edit_with_identical_text_still_needs_a_new_verdict()
     {
-        // An approved offer is saved again as a new version.
+        // Arrange
         using var services = Services().With(Reviewer, desk => ReviewAsync(desk)).BuildServiceProvider();
         var turn = services.Open();
         var answer = new Answer("Warranty included");
@@ -168,10 +187,10 @@ public sealed class ReturnRequirements
         await ReviewAsync(turn.Desk(Reviewer));
         var edit = await turn.Desk(Writer).PutAsync(answer);
 
-        // Ask the supervisor to check the current version.
-        var result = await services.Runner().RunAsync(Review(), turn, ct: TestContext.Current.CancellationToken);
+        // Act
+        var result = await services.Runner().RunAsync(Review(), turn, ct: TestToken);
 
-        // The approved ID must be the edited ID.
+        // Assert
         Assert.True(result.Settled);
         Assert.Equal(edit.Id, Assert.Single((await turn.GetAsync<Verdict>())!.BasedOn).Id);
     }
@@ -181,17 +200,17 @@ public sealed class ReturnRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task A_remark_already_read_by_the_consultant_does_not_return_the_offer()
     {
-        // The consultant already addressed the warranty remark.
+        // Arrange
         using var services = Services().With(Reviewer, desk => ReviewAsync(desk)).BuildServiceProvider();
         var turn = services.Open();
         await turn.Desk(Reviewer).PutAsync(new Remark("Warranty"));
         await DraftAsync(turn.Desk(Writer));
         var draft = await turn.GetAsync<Answer>();
 
-        // Approval leaves the old remark on the desk.
-        var result = await services.Runner().RunAsync(Review(0), turn, ct: TestContext.Current.CancellationToken);
+        // Act
+        var result = await services.Runner().RunAsync(Review(0), turn, ct: TestToken);
 
-        // The offer stays unchanged.
+        // Assert
         Assert.True(result.Settled);
         Assert.Equal(draft!.Id, (await turn.GetAsync<Answer>())!.Id);
     }
@@ -201,47 +220,50 @@ public sealed class ReturnRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task A_late_rejection_after_reopening_cannot_grant_another_revision()
     {
-        // The buyer asks for a quote and the consultant spends the only return.
+        // Arrange
         var store = new DealershipStore();
-        Guid revised;
-        IServiceCollection Office() => Services(store).With(Writer, async desk =>
+        var revised = await ReviseVanOfferAsync(store);
+
+        // Act
+        using var evening = Office(store).BuildServiceProvider();
+        var reopened = evening.Open();
+        await ReviewAsync(reopened.Desk(Reviewer), "Include delivery");
+        var result = await evening.Runner().RunAsync(Review(), reopened, ct: TestToken);
+
+        // Assert
+        Assert.Equal(FlowState.ReturnsSpent, result.State);
+        Assert.Equal(1, Assert.Single(result.StoppedAt).Returns);
+        Assert.Equal(revised, (await reopened.GetAsync<Answer>())!.Id);
+    }
+
+    private static IServiceCollection Office(DealershipStore store) =>
+        Services(store).With(Writer, async desk =>
         {
             await desk.GetAsync(WarrantyNote);
             await DraftAsync(desk);
         }).AddPerson(Reviewer);
-        using (var morning = Office().BuildServiceProvider())
-        {
-            var turn = morning.Open();
-            var buyer = turn.Desk(Customer);
-            var runner = morning.Runner();
-            var plan = Review();
-            var ct = TestContext.Current.CancellationToken;
-            await buyer.PutAsync(new Request("Coupe quote"));
-            Assert.Equal(FlowState.Waiting, (await runner.RunAsync(plan, turn, ct: ct)).State);
-            await ReviewAsync(turn.Desk(Reviewer), "Include tax");
-            Assert.Equal(FlowState.Waiting, (await runner.RunAsync(plan, turn, ct: ct)).State);
 
-            // A different car gets a fresh allowance despite the old correction on the desk.
-            await buyer.PutAsync(new Request("Van quote"));
-            Assert.Equal(FlowState.Waiting, (await runner.RunAsync(plan, turn, ct: ct)).State);
-            var supervisor = turn.Desk(Reviewer);
-            await supervisor.GetAsync<Answer>();
-            await supervisor.PutAsync(WarrantyNote, "Include warranty");
-            await supervisor.PutAsync(new Verdict(false));
-            Assert.Equal(FlowState.Waiting, (await runner.RunAsync(plan, turn, ct: ct)).State);
-            revised = (await turn.GetAsync<Answer>())!.Id;
-        }
+    private static async Task<Guid> ReviseVanOfferAsync(DealershipStore store)
+    {
+        using var morning = Office(store).BuildServiceProvider();
+        var turn = morning.Open();
+        var buyer = turn.Desk(Customer);
+        var runner = morning.Runner();
+        var plan = Review();
+        await buyer.PutAsync(new Request("Coupe quote"));
+        Assert.Equal(FlowState.Waiting, (await runner.RunAsync(plan, turn, ct: TestToken)).State);
+        await ReviewAsync(turn.Desk(Reviewer), "Include tax");
+        Assert.Equal(FlowState.Waiting, (await runner.RunAsync(plan, turn, ct: TestToken)).State);
 
-        // A human rejects the revised offer the next day.
-        using var evening = Office().BuildServiceProvider();
-        var reopened = evening.Open();
-        await ReviewAsync(reopened.Desk(Reviewer), "Include delivery");
-        var result = await evening.Runner().RunAsync(Review(), reopened, ct: TestContext.Current.CancellationToken);
-
-        // A new runner recovers the spent return from the two linked drafts.
-        Assert.Equal(FlowState.ReturnsSpent, result.State);
-        Assert.Equal(1, Assert.Single(result.StoppedAt).Returns);
-        Assert.Equal(revised, (await reopened.GetAsync<Answer>())!.Id);
+        // A different car gets a fresh allowance despite the old correction on the desk.
+        await buyer.PutAsync(new Request("Van quote"));
+        Assert.Equal(FlowState.Waiting, (await runner.RunAsync(plan, turn, ct: TestToken)).State);
+        var supervisor = turn.Desk(Reviewer);
+        await supervisor.GetAsync<Answer>();
+        await supervisor.PutAsync(WarrantyNote, "Include warranty");
+        await supervisor.PutAsync(new Verdict(false));
+        Assert.Equal(FlowState.Waiting, (await runner.RunAsync(plan, turn, ct: TestToken)).State);
+        return (await turn.GetAsync<Answer>())!.Id;
     }
 
     /// <summary>R9. An `OperationCanceledException` thrown by a specialist whose desk was not canceled is a failure of that specialist, and nobody is seated again because of it.</summary>
@@ -249,7 +271,7 @@ public sealed class ReturnRequirements
     [Requirement<Flow>(nameof(Flow.RunAsync))]
     public async Task An_unrelated_cancellation_fails_the_seat_without_retry()
     {
-        // The warehouse cancels its own quote.
+        // Arrange
         var calls = 0;
         var failure = new OperationCanceledException("Quote unavailable");
         using var services = Services().With(Writer, desk =>
@@ -260,11 +282,11 @@ public sealed class ReturnRequirements
         }).BuildServiceProvider();
         var reports = new Reports();
 
-        // The consultant cannot finish.
+        // Act
         var error = await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            services.Runner().RunAsync(new CasePlan().Decide<Answer>(Writer), services.Open(), reports, ct: TestContext.Current.CancellationToken));
+            services.Runner().RunAsync(new CasePlan().Decide<Answer>(Writer), services.Open(), reports, ct: TestToken));
 
-        // The failure is visible to the dealer.
+        // Assert
         Assert.Same(failure, error);
         Assert.Equal(FlowStepState.Failed, reports.Last().State);
     }

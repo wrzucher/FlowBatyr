@@ -26,8 +26,10 @@ Records the call even when the desk was canceled.
 
 **Requirements**
 
-- J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the request options with the schema, the raw answer, the usage, and the duration.
-- J3. `IAiJournal` receives a failed or canceled call with its problem, and the failure still reaches the caller. Unknown usage is `null`.
+- J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the request options with the schema, the raw answer, the usage, and the duration. — [Source](../../tests/FlowBatyr.Tests/JournalRequirements.cs)
+- J1. A registered `IAiJournal` receives every attempt with the name, the model, the cards, the exact messages, the request options with the schema, the raw answer, the usage, and the duration. — [Source](../../tests/FlowBatyr.Tests/JournalRequirements.cs)
+- J3. `IAiJournal` receives a failed or canceled call with its problem, and the failure still reaches the caller. Unknown usage is `null`. — [Source](../../tests/FlowBatyr.Tests/JournalRequirements.cs)
+- J3. `IAiJournal` receives a failed or canceled call with its problem, and the failure still reaches the caller. Unknown usage is `null`. — [Source](../../tests/FlowBatyr.Tests/JournalRequirements.cs)
 
 ## Models
 
@@ -57,4 +59,4 @@ The input, reply and recorded facts of one model attempt.
 
 **Requirements for `Decisions`**
 
-- J2. `AiCall.Decisions` lists the facts recorded from an accepted answer. `AiCall.Problem` holds the reason of a rejected one.
+- J2. `AiCall.Decisions` lists the facts recorded from an accepted answer. `AiCall.Problem` holds the reason of a rejected one. — [Source](../../tests/FlowBatyr.Tests/JournalRequirements.cs)

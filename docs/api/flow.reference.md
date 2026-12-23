@@ -51,18 +51,19 @@ The caller must run only one plan at a time on a scope.
 
 **Requirements**
 
-- S12. `AddAiSpecialist<T>` ignores a field that `T` does not have. A missing required field is an invalid answer.
-- S1. `AddAiSpecialist` with a text fact sends the instruction and the specialist's cards to the model and records the reply as that fact.
-- S2. `AddAiSpecialist<T>` requests an answer by the schema of `T` and records it as the fact `T`. The instruction defaults to the type's `[Description]`.
-- S3. With `[Put]` on properties of `T`, `AddAiSpecialist<T>` records each marked non-null property as its own fact and does not record `T`.
-- S4. `AddAiSpecialist<T>` puts the current values of an `[OneOf]` source into the schema, at any depth of the answer.
-- S5. `AddAiSpecialist<T>` returns an invalid answer to the model once with the reason. Nothing is recorded before an answer is valid.
-- S6. A second invalid answer throws `AiAnswerException` with the reason and records nothing.
-- S7. `AddAiSpecialist<T>` treats a failed `IValidatableObject` rule of `T` as an invalid answer, so a rule over several properties reaches the model as a reason.
-- S8. `AddAiSpecialist` uses the `IChatClient` registered under the model name. An absent name throws, and no other model is called.
-- S9. `AddAiContent<T>` sends the contents of a fact, such as audio or an image, to the model together with its card.
-- S10. Cancellation of the desk reaches the model call, and a late answer records nothing.
-- S11. `AddAiSpecialist` reads its cards through the registered `Projections`.
+- S12. `AddAiSpecialist<T>` ignores a field that `T` does not have. A missing required field is an invalid answer. — [Source](../../tests/FlowBatyr.Tests/AcceptanceRequirements.cs)
+- S12. `AddAiSpecialist<T>` ignores a field that `T` does not have. A missing required field is an invalid answer. — [Source](../../tests/FlowBatyr.Tests/AcceptanceRequirements.cs)
+- S1. `AddAiSpecialist` with a text fact sends the instruction and the specialist's cards to the model and records the reply as that fact. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S2. `AddAiSpecialist<T>` requests an answer by the schema of `T` and records it as the fact `T`. The instruction defaults to the type's `[Description]`. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S3. With `[Put]` on properties of `T`, `AddAiSpecialist<T>` records each marked non-null property as its own fact and does not record `T`. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S4. `AddAiSpecialist<T>` puts the current values of an `[OneOf]` source into the schema, at any depth of the answer. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S5. `AddAiSpecialist<T>` returns an invalid answer to the model once with the reason. Nothing is recorded before an answer is valid. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S6. A second invalid answer throws `AiAnswerException` with the reason and records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S7. `AddAiSpecialist<T>` treats a failed `IValidatableObject` rule of `T` as an invalid answer, so a rule over several properties reaches the model as a reason. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S8. `AddAiSpecialist` uses the `IChatClient` registered under the model name. An absent name throws, and no other model is called. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S9. `AddAiContent<T>` sends the contents of a fact, such as audio or an image, to the model together with its card. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S10. Cancellation of the desk reaches the model call, and a late answer records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S11. `AddAiSpecialist` reads its cards through the registered `Projections`. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled and every `CasePlan.Require` holds. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P3. `Flow.RunAsync` treats a recorded `null` as a decision. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
@@ -83,7 +84,7 @@ The caller must run only one plan at a time on a scope.
 - R7. An old remark that the current answer has already seen causes no further return. — [Source](../../tests/FlowBatyr.Tests/ReturnRequirements.cs)
 - R8. Returns spent before the scope was reopened still count. `Flow.RunAsync` finds them in the recorded history when the remark was based on the decision it returned. — [Source](../../tests/FlowBatyr.Tests/ReturnRequirements.cs)
 - R9. An `OperationCanceledException` thrown by a specialist whose desk was not canceled is a failure of that specialist, and nobody is seated again because of it. — [Source](../../tests/FlowBatyr.Tests/ReturnRequirements.cs)
-- A2. After one specialist of an `AtOnce` row fails, `Flow.RunAsync` lets the others finish, keeps their decisions, and throws the failure.
+- A2. After one specialist of an `AtOnce` row fails, `Flow.RunAsync` lets the others finish, keeps their decisions, and throws the failure. — [Source](../../tests/FlowBatyr.Tests/RowRequirements.cs)
 - W1. When a specialist finishes without recording the step's fact, `Flow.RunAsync` returns `Waiting` with the fact and the specialist in `FlowResult.StoppedAt`. Later rows are not seated. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
 - W2. `AddPerson` registers a specialist who decides later at their own desk. After the decision is recorded, `Flow.RunAsync` continues with the next row. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
 - W3. Replacing a model with a person under the same name changes neither the plan nor the other specialists. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
@@ -114,14 +115,14 @@ Use one runner per scope. Scope cancellation ends the watch normally.
 
 **Requirements**
 
-- K1. `Flow.KeepAsync` settles the plan and refreshes it after each change made outside the plan, until its token or its scope is canceled.
-- K2. `Flow.KeepAsync` seats only the specialists affected by a change. A write that is on nobody's desk seats nobody.
-- K3. `Flow.KeepAsync` whose plan spent its returns seats nobody until a change arrives from outside the plan.
-- K4. `Flow.KeepAsync` continues when the decision it waits for is recorded, even if no other specialist sees that fact.
-- K5. `Flow.KeepAsync` takes into account the latest state of every change that arrives while the plan runs.
-- K6. `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions.
-- K7. Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally.
-- K8. `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way.
+- K1. `Flow.KeepAsync` settles the plan and refreshes it after each change made outside the plan, until its token or its scope is canceled. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
+- K2. `Flow.KeepAsync` seats only the specialists affected by a change. A write that is on nobody's desk seats nobody. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
+- K3. `Flow.KeepAsync` whose plan spent its returns seats nobody until a change arrives from outside the plan. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
+- K4. `Flow.KeepAsync` continues when the decision it waits for is recorded, even if no other specialist sees that fact. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
+- K5. `Flow.KeepAsync` takes into account the latest state of every change that arrives while the plan runs. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
+- K6. `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
+- K7. Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
+- K8. `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
 
 ## Models
 

@@ -10,7 +10,9 @@ public sealed class PutAttribute : Attribute
     private readonly FieldInfo? field;
 
     /// <summary>Uses the name of the property type.</summary>
-    public PutAttribute() { }
+    public PutAttribute()
+    {
+    }
 
     /// <summary>Uses a static FactKey field. Pass the declaring type and nameof the field.</summary>
     public PutAttribute(Type owner, string field)
@@ -22,8 +24,16 @@ public sealed class PutAttribute : Attribute
     internal string Name(PropertyInfo property)
     {
         var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-        if (field is null) return type.Name;
-        if (field.GetValue(null) is FactKey key && key.Type == type) return key.Name;
+        if (field is null)
+        {
+            return type.Name;
+        }
+
+        if (field.GetValue(null) is FactKey key && key.Type == type)
+        {
+            return key.Name;
+        }
+
         throw new InvalidOperationException($"{field.Name} must be a FactKey for {type.Name}.");
     }
 }

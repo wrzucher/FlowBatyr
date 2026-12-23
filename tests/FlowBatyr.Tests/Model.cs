@@ -8,13 +8,21 @@ namespace FlowBatyr.Tests;
 
 internal sealed class Model(params string[] answers) : IChatClient
 {
-    internal List<(ChatMessage[] Messages, ChatOptions? Options)> Calls { get; } = [];
-    internal Func<CancellationToken, Task<ChatResponse>>? Respond { get; init; }
+    internal sealed record RequestLog(ChatMessage[] Messages, ChatOptions? Options);
 
-    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
+    internal List<RequestLog> Calls { get; } = [];
+
+    internal Func<CancellationToken, Task<ChatResponse>>? Respond
+    {
+        get; init;
+    }
+
+    public Task<ChatResponse> GetResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-        Calls.Add((messages.ToArray(), options));
+        Calls.Add(new RequestLog(messages.ToArray(), options));
         return Respond?.Invoke(cancellationToken) ?? Task.FromResult(new ChatResponse(
             new ChatMessage(ChatRole.Assistant, answers[Calls.Count - 1]))
         {
@@ -22,20 +30,32 @@ internal sealed class Model(params string[] answers) : IChatClient
         });
     }
 
-    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
-        ChatOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public object? GetService(Type serviceType, object? serviceKey = null) => null;
-    public void Dispose() { }
+
+    public void Dispose()
+    {
+    }
 }
 
 internal sealed class Journal : List<AiCall>, IAiJournal
 {
-    internal Func<AiCall, Task>? BeforeRecord { get; set; }
+    internal Func<AiCall, Task>? BeforeRecord
+    {
+        get; set;
+    }
 
     public async Task RecordAsync(AiCall call)
     {
-        if (BeforeRecord is not null) await BeforeRecord(call);
+        if (BeforeRecord is not null)
+        {
+            await BeforeRecord(call);
+        }
+
         Add(call);
     }
 }
@@ -48,8 +68,11 @@ internal static class Sales
 
 [SeenBy(Dealership.Writer)]
 internal sealed record Catalog(Car[] Cars, string[] Colors);
+
 internal sealed record Car([property: Key] string Code);
+
 internal sealed record Choice([property: OneOf<Catalog>(nameof(Catalog.Cars))] string Code);
+
 internal sealed record Shortlist(Choice[] Cars);
 
 [Description("Choose a car for this buyer.")]
@@ -66,6 +89,9 @@ internal sealed record Quote(int Price, int Discount) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (Discount > Price) yield return new ValidationResult("Discount exceeds the price.");
+        if (Discount > Price)
+        {
+            yield return new ValidationResult("Discount exceeds the price.");
+        }
     }
 }
