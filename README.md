@@ -80,7 +80,7 @@ var result = await flow.RunAsync(plan, turn);
 
 ## Keep a desk live
 
-Use one runner per scope. `KeepAsync` follows outside changes until cancellation. A fresh observer receives current cards first. Use `RunAsync` when the application needs a final state.
+`KeepAsync` follows outside changes under one `FlowRun`. A new `RunAsync` or `KeepAsync` on the same scope cancels the previous call with `OperationCanceledException`. Compare `step.Run` with the ID of the current `FlowRun` fact to ignore late reports. A fresh observer receives current cards first. Use `RunAsync` when the application needs a final state.
 
 ```csharp
 var progress = new Progress<FlowStep>(s => Console.WriteLine($"{s.Who} {s.State}"));
@@ -100,6 +100,8 @@ Register an `IAiJournal` before building the service provider. Each attempt reac
 
 ## Limits of the promise
 
+- Run replacement works within one process on a shared Focus scope. The latest marker saved there wins. Specialists must await their work. Cancellation cannot recall a save already in progress. An older save can land last. If its recorded question changed, the answer is outdated. To exclude late saves, cancel and await the previous call before starting the next one.
+- Reserve the name `FlowRun` for Flow. Do not declare it on a shared floor or expose it to specialists.
 - Work can continue while inputs keep changing. Specialists must finish and avoid triggering endless outside writes.
 - Give dependent steps different authors. Focus ignores an author's own writes.
 - Keep the verdict separate from the correction. Only the correction should send the draft back. Focus saves each fact separately.

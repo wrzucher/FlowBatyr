@@ -7,7 +7,15 @@ using System.ClientModel;
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 var scripted = string.IsNullOrWhiteSpace(config["AI:Key"]);
-builder.Services.AddSingleton<IChatClient>(_ => scripted ? new Script() : Connect(config));
+if (scripted)
+{
+    builder.Services.AddSingleton<IChatClient, Script>();
+}
+else
+{
+    RegisterModel(builder.Services, config);
+}
+
 builder.Services.AddFocusBatyr().AddFlowBatyr()
     .AddKeyedSingleton<ISpecialist, Inventory>("inventory")
     .AddKeyedSingleton<ISpecialist, Credit>("credit");
@@ -36,9 +44,10 @@ finally
     await worker;
 }
 
-static IChatClient Connect(IConfiguration config)
+static void RegisterModel(IServiceCollection services, IConfiguration config)
 {
-    if (string.IsNullOrWhiteSpace(config["AI:Model"]) ||
+    var model = config["AI:Model"];
+    if (string.IsNullOrWhiteSpace(model) ||
         !Uri.TryCreate(config["AI:Endpoint"], UriKind.Absolute, out var endpoint))
     {
         throw new InvalidOperationException("Set AI:Model and AI:Endpoint when using AI:Key.");
@@ -46,5 +55,5 @@ static IChatClient Connect(IConfiguration config)
 
     var credentials = new ApiKeyCredential(config["AI:Key"]!);
     var options = new OpenAIClientOptions { Endpoint = endpoint };
-    return new OpenAI.Chat.ChatClient(config["AI:Model"], credentials, options).AsIChatClient();
+    services.AddSingleton<IChatClient>(_ => new OpenAI.Chat.ChatClient(model, credentials, options).AsIChatClient());
 }

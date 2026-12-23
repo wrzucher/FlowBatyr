@@ -129,7 +129,7 @@ function inspect(card) {
 $('close').onclick = () => document.querySelector('dialog').close();
 
 function paint(name) {
-  const el = $(name), c = fact(name), s = view.steps.find(x => x.fact === name);
+  const el = $(name), c = fact(name), s = view.steps.find(x => x.run === view.run && x.fact === name);
   const busy = s?.state === 'Seated', changed = c && el.dataset.version !== c.id;
   const status = el.querySelector('.row span');
   const past = c?.outdated && name === 'Correction';

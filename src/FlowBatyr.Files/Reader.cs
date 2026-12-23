@@ -189,6 +189,11 @@ internal sealed partial class Reader(Type[] floors)
             Error(entry.Line, $"Give '{name}' one source: By, From or Value.");
         }
 
+        if (name == nameof(FlowRun))
+        {
+            Error(entry.Line, "'FlowRun' is reserved for the current run.");
+        }
+
         if (name == FlowFile.TextFact.Name)
         {
             Error(entry.Line, $"'{name}' is reserved for the file text.");

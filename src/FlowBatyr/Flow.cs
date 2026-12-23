@@ -6,46 +6,43 @@ namespace FlowBatyr;
 public sealed class Flow(IServiceProvider services)
 {
     /// <summary>Runs until no more work can proceed. Checks required values before settlement.</summary>
-    /// <remarks>The caller must run only one plan at a time on a scope.</remarks>
+    /// <remarks>A newer run on this scope cancels this call. A save already in progress may still finish.</remarks>
     public async Task<FlowResult> RunAsync(
         CasePlan plan,
         Scope scope,
         IProgress<FlowStep>? progress = null,
         CancellationToken ct = default)
     {
-        ct.ThrowIfCancellationRequested();
-        scope.Token.ThrowIfCancellationRequested();
-        return await new Run(plan, scope, progress, ct, services).ExecuteAsync();
+        using var lifetime = await RunLifetime.StartAsync(scope, ct);
+        var run = new Run(plan, scope, progress, lifetime, services);
+        var result = await run.ExecuteAsync();
+        await lifetime.ConfirmAsync(scope);
+        return result;
     }
 
     /// <summary>Keeps decisions current until the caller or the scope cancels.</summary>
-    /// <remarks>Use one runner per scope. Scope cancellation ends the watch normally.</remarks>
+    /// <remarks>A newer run cancels the watch. Scope cancellation ends it normally.</remarks>
     public async Task KeepAsync(
         CasePlan plan,
         Scope scope,
         IProgress<FlowStep>? progress = null,
         CancellationToken ct = default)
     {
-        ct.ThrowIfCancellationRequested();
-        if (scope.Token.IsCancellationRequested)
-        {
-            return;
-        }
-
-        var run = new Run(plan, scope, progress, ct, services);
-        var observer = Guid.NewGuid().ToString(); // Focus ignores writes from a desk's own author.
-        var names = plan.Steps.Select(s => s.Who).Distinct().ToArray();
-        FactKey[] keys = [.. plan.ConditionKeys, .. plan.Steps.Select(s => s.Key)];
         try
         {
+            using var lifetime = await RunLifetime.StartAsync(scope, ct);
+            var run = new Run(plan, scope, progress, lifetime, services);
+            var observer = Guid.NewGuid().ToString();
+            var names = plan.Steps.Select(step => step.Who).Distinct().ToArray();
+            FactKey[] keys = [.. plan.ConditionKeys, .. plan.Steps.Select(step => step.Key)];
+
             while (true)
             {
-                ct.ThrowIfCancellationRequested();
-                scope.Token.ThrowIfCancellationRequested();
+                lifetime.Check();
                 var desks = await ObserveAsync(scope, names, observer, keys);
                 var result = await run.ExecuteAsync();
                 using var wake = CancellationTokenSource.CreateLinkedTokenSource(
-                    [ct, scope.Token, .. desks.Select(d => d.Token), .. run.WaitingTokens(result)]);
+                    [lifetime.Token, scope.Token, .. desks.Select(d => d.Token), .. run.WaitingTokens(result)]);
                 await Task.Delay(Timeout.Infinite, wake.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 GC.KeepAlive(desks); // Focus holds weak references to desks.
             }

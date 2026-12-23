@@ -482,6 +482,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.The_marker_cannot_be_a_decision_or_a_condition",
+                "name": "The_marker_cannot_be_a_decision_or_a_condition",
+                "summary": "L10. `FlowRun` is reserved. A plan cannot decide it or use it as a condition.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.Two_specialists_cannot_own_the_same_fact",
                 "name": "Two_specialists_cannot_own_the_same_fact",
                 "summary": "P12. `CasePlan.Decide` rejects a second step for the same fact, so every fact has one place in the plan.",
@@ -547,6 +556,15 @@
           },
           "returns": "",
           "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.The_marker_cannot_be_a_decision_or_a_condition",
+                "name": "The_marker_cannot_be_a_decision_or_a_condition",
+                "summary": "L10. `FlowRun` is reserved. A plan cannot decide it or use it as a condition.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+              }
+            },
             {
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.Two_specialists_cannot_own_the_same_fact",
@@ -1119,6 +1137,15 @@
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
               }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.A_plan_file_cannot_open_the_run_marker_to_sales",
+                "name": "A_plan_file_cannot_open_the_run_marker_to_sales",
+                "summary": "L11. A `FlowFile` cannot declare a fact named `FlowRun`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+              }
             }
           ],
           "raises": []
@@ -1325,7 +1352,7 @@
             "id": "A:FlowBatyr|M:FlowBatyr.Flow.RunAsync(FlowBatyr.CasePlan,FocusBatyr.Scope,System.IProgress{FlowBatyr.FlowStep},System.Threading.CancellationToken)",
             "name": "RunAsync",
             "summary": "Runs until no more work can proceed. Checks required values before settlement.",
-            "remarks": "The caller must run only one plan at a time on a scope.",
+            "remarks": "A newer run on this scope cancels this call. A save already in progress may still finish.",
             "sourceFile": "../../src/FlowBatyr/Flow.cs"
           },
           "parameters": [
@@ -1502,6 +1529,60 @@
                 "summary": "S11. `AddAiSpecialist` reads its cards through the registered `Projections`.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/AiRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.A_sale_and_its_showroom_have_separate_run_markers",
+                "name": "A_sale_and_its_showroom_have_separate_run_markers",
+                "summary": "L1. `Flow.RunAsync` records a new `FlowRun` on the scope it starts on. A run on another floor does not replace it.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.A_replacement_cancels_the_previous_desk_before_it_can_write",
+                "name": "A_replacement_cancels_the_previous_desk_before_it_can_write",
+                "summary": "L3. A newer `FlowRun` on the same scope cancels the desks of the previous run. The previous call throws `OperationCanceledException`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.A_replacement_between_save_and_watch_prevents_the_first_seat",
+                "name": "A_replacement_between_save_and_watch_prevents_the_first_seat",
+                "summary": "L4. A run that finds a different `FlowRun` when it starts watching the scope gives up before seating anyone.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.A_warehouse_failure_still_reaches_the_replaced_caller",
+                "name": "A_warehouse_failure_still_reaches_the_replaced_caller",
+                "summary": "L5. Replacing a run does not hide a failure thrown by a specialist.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.A_new_marker_neither_changes_the_desk_nor_grants_another_revision",
+                "name": "A_new_marker_neither_changes_the_desk_nor_grants_another_revision",
+                "summary": "L6. `FlowRun` stays off specialist desks. Starting again keeps current decisions and their spent returns.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.A_visible_replacement_prevents_success_before_its_notification",
+                "name": "A_visible_replacement_prevents_success_before_its_notification",
+                "summary": "L12. `Flow.RunAsync` checks its marker before returning a result, even if Focus has not yet notified the previous run of its replacement.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
               }
             },
             {
@@ -1734,7 +1815,7 @@
             "id": "A:FlowBatyr|M:FlowBatyr.Flow.KeepAsync(FlowBatyr.CasePlan,FocusBatyr.Scope,System.IProgress{FlowBatyr.FlowStep},System.Threading.CancellationToken)",
             "name": "KeepAsync",
             "summary": "Keeps decisions current until the caller or the scope cancels.",
-            "remarks": "Use one runner per scope. Scope cancellation ends the watch normally.",
+            "remarks": "A newer run cancels the watch. Scope cancellation ends it normally.",
             "sourceFile": "../../src/FlowBatyr/Flow.cs"
           },
           "parameters": [
@@ -1859,6 +1940,33 @@
                 "summary": "K8. `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/KeepRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.Both_live_quotes_belong_to_the_same_run",
+                "name": "Both_live_quotes_belong_to_the_same_run",
+                "summary": "L7. `Flow.KeepAsync` keeps the same `FlowRun` through every refresh.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.A_replaced_idle_watch_cannot_reclaim_the_turn",
+                "name": "A_replaced_idle_watch_cannot_reclaim_the_turn",
+                "summary": "L8. An idle `Flow.KeepAsync` throws `OperationCanceledException` when another run replaces it and does not start again.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.An_immediate_quote_replaces_a_live_draft_in_progress",
+                "name": "An_immediate_quote_replaces_a_live_draft_in_progress",
+                "summary": "L9. A new `Flow.RunAsync` retires a busy `Flow.KeepAsync` and takes over the remaining work.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
               }
             }
           ],
@@ -2593,6 +2701,20 @@
     },
     {
       "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FlowRun",
+        "name": "FlowRun",
+        "summary": "Marks the latest run on a scope. The fact version ID identifies that run.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/RunLifetime.cs"
+      },
+      "isEnum": false,
+      "properties": [],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
         "id": "A:FlowBatyr|T:FlowBatyr.FlowState",
         "name": "FlowState",
         "summary": "The reason a run ended.",
@@ -2739,6 +2861,32 @@
                 "name": "Each_revision_reports_the_new_remark_and_the_spent_allowance",
                 "summary": "C4. `FlowStep.Because` names the unseen facts that caused a repeated seat, and `FlowStep.Returns` counts the returns spent by the step.",
                 "remarks": ""
+              }
+            }
+          ]
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowStep.Run",
+            "name": "Run",
+            "summary": "The version ID of the FlowRun that reported this step.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "Guid",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false,
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.The_progress_and_stop_on_a_refusal_identify_the_same_run",
+                "name": "The_progress_and_stop_on_a_refusal_identify_the_same_run",
+                "summary": "L2. `FlowStep.Run` is the version ID of `FlowRun` for every progress report and every step in `FlowResult.StoppedAt`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
               }
             }
           ]

@@ -18,7 +18,7 @@ sealed class Conversation : IProgress<FlowStep>
     readonly Task watch;
     Task<string> run = Task.FromResult("Ready");
     Guid? sent;
-    string? interruption;
+    FlowStep? interruption;
 
     public Guid Id
     {
@@ -50,12 +50,18 @@ sealed class Conversation : IProgress<FlowStep>
 
     internal void Show(Fact fact) => cards[fact.Name] = fact;
 
-    internal void Show(FlowStep step)
+    internal async Task ShowAsync(FlowStep step)
     {
+        var current = await scope.GetAsync<FlowRun>();
+        if (current?.Id != step.Run)
+        {
+            return;
+        }
+
         steps[step.Fact] = step;
         if (step.State == FlowStepState.Interrupted)
         {
-            interruption = step.Who + " interrupted by a change";
+            interruption = step;
         }
     }
 
@@ -128,6 +134,7 @@ sealed class Conversation : IProgress<FlowStep>
 
     async Task<string> RunAfterAsync(Task previous)
     {
+        // A previous save may already be in progress when the buyer interrupts.
         await previous;
         if (scope.Token.IsCancellationRequested)
         {
@@ -158,6 +165,7 @@ sealed class Conversation : IProgress<FlowStep>
         }
 
         var reply = await scope.GetAsync(Reply);
+        var current = await scope.GetAsync<FlowRun>();
         return new
         {
             session = Id,
@@ -165,8 +173,10 @@ sealed class Conversation : IProgress<FlowStep>
             state,
             chat = chat.ToArray(),
             cards = items,
-            interruption,
-            steps = steps.Values.Select(Activity).ToArray(),
+            run = current?.Id,
+            interruption = interruption is { } last && last.Run == current?.Id
+                ? last.Who + " interrupted by a change" : null,
+            steps = steps.Values.Where(step => step.Run == current?.Id).Select(Activity).ToArray(),
             sent,
             approved = reply is not null && await ApprovedAsync(reply) ? reply.Id : (Guid?)null
         };
@@ -193,6 +203,7 @@ sealed class Conversation : IProgress<FlowStep>
 
     static object Activity(FlowStep step) => new
     {
+        step.Run,
         step.Fact,
         step.Who,
         state = step.State.ToString(),

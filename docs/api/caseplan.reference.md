@@ -50,6 +50,7 @@ Assigns the fact named after T to a registered specialist.
 
 **Requirements**
 
+- L10. `FlowRun` is reserved. A plan cannot decide it or use it as a condition. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
 - P12. `CasePlan.Decide` rejects a second step for the same fact, so every fact has one place in the plan. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 
 <a id="type-flowbatyr-caseplan-decide-2fbdeba5"></a>
@@ -72,6 +73,7 @@ Assigns a named fact, optionally supplying its specialist with the plan.
 
 **Requirements**
 
+- L10. `FlowRun` is reserved. A plan cannot decide it or use it as a condition. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
 - P12. `CasePlan.Decide` rejects a second step for the same fact, so every fact has one place in the plan. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 
 <a id="type-flowbatyr-caseplan-when-989c6a37"></a>

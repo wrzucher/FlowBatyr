@@ -35,7 +35,9 @@ FlowResult
     FlowState State                             Settled, Waiting, ReturnsSpent, Rejected
     IReadOnlyList<FlowStep> StoppedAt           who and which fact the plan stopped at, in plan order
     bool Settled
+FlowRun                                         marker on the current scope, identified by its fact version ID
 FlowStep                                        what IProgress<FlowStep> receives
+    Guid Run                                    version ID of the run marker
     Fact, Who, State, Returns, Because          State: Seated, Decided, Waiting, Interrupted, Failed
 Projections
     Projections Show<T>(who, card)              card: Func<T, string?>
@@ -71,6 +73,8 @@ FlowFileException
 
 Limits of the promise
 
+- Run replacement works within one process on a shared Focus scope. The latest marker saved there wins. Specialists must await their work. Cancellation cannot recall a save already in progress. An older save can land last. If its recorded question changed, the answer is outdated. To exclude late saves, cancel and await the previous call before starting the next one.
+- Reserve the name `FlowRun` for Flow. Do not declare it on a shared floor or expose it to specialists.
 - A plan ends when its specialists finish, outside changes stop, and a specialist causes no writes outside the plan. A specialist who has an outsider rewrite an input on every seat can keep a plan busy forever.
 - Focus never counts an author's own writes as unseen. When one step depends on another, the two need specialists with different names.
 - A verdict and a remark are two facts. A single fact for both would make an approval return the answer it approved.
@@ -91,6 +95,21 @@ Limits of the promise
 - **P10.** One `CasePlan` can run on many scopes at the same time.
 - **P11.** `Flow.RunAsync` on a reopened scope continues from the recorded decisions, so a run interrupted by a failure or a restart does not repeat finished steps.
 - **P12.** `CasePlan.Decide` rejects a second step for the same fact, so every fact has one place in the plan.
+
+## L. Lifetime of a run
+
+- **L1.** `Flow.RunAsync` records a new `FlowRun` on the scope it starts on. A run on another floor does not replace it.
+- **L2.** `FlowStep.Run` is the version ID of `FlowRun` for every progress report and every step in `FlowResult.StoppedAt`.
+- **L3.** A newer `FlowRun` on the same scope cancels the desks of the previous run. The previous call throws `OperationCanceledException`.
+- **L4.** A run that finds a different `FlowRun` when it starts watching the scope gives up before seating anyone.
+- **L5.** Replacing a run does not hide a failure thrown by a specialist.
+- **L6.** `FlowRun` stays off specialist desks. Starting again keeps current decisions and their spent returns.
+- **L7.** `Flow.KeepAsync` keeps the same `FlowRun` through every refresh.
+- **L8.** An idle `Flow.KeepAsync` throws `OperationCanceledException` when another run replaces it and does not start again.
+- **L9.** A new `Flow.RunAsync` retires a busy `Flow.KeepAsync` and takes over the remaining work.
+- **L10.** `FlowRun` is reserved. A plan cannot decide it or use it as a condition.
+- **L11.** A `FlowFile` cannot declare a fact named `FlowRun`.
+- **L12.** `Flow.RunAsync` checks its marker before returning a result, even if Focus has not yet notified the previous run of its replacement.
 
 ## A. Steps at once
 

@@ -49,6 +49,7 @@ Reads a plan. Pass the floor types named in the file.
 - F10. The text of a `FlowFile` is an input of every AI decision made from it. Reading that text again with `Fact.BasedOn` renders the desk as the author saw it, after the file has changed. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F11. The words of the format can be written in English or in Russian. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F12. Two `FlowFile` plans with the same names of specialists and facts run at the same time without affecting each other. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- L11. A `FlowFile` cannot declare a fact named `FlowRun`. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
 
 <a id="type-flowbatyr-files-flowfile-openasync"></a>
 

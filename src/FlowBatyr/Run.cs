@@ -7,7 +7,7 @@ internal sealed class Run(
     CasePlan plan,
     Scope scope,
     IProgress<FlowStep>? progress,
-    CancellationToken ct,
+    RunLifetime lifetime,
     IServiceProvider services)
 {
     private readonly ReturnHistory history = new(plan, scope);
@@ -81,7 +81,7 @@ internal sealed class Run(
 
         if (decision is null)
         {
-            row.Seats.Add(new Seat(step, null, 0, false, []));
+            row.Seats.Add(new Seat(lifetime.Id, step, null, 0, false, []));
             return;
         }
 
@@ -99,13 +99,13 @@ internal sealed class Run(
         var isReturn = !unseen.Any(input => history.Refreshes(step, input));
         var count = isReturn ? await SpentAsync(step, decision) : 0;
         var changes = unseen.Select(fact => fact.Name).Distinct().ToArray();
-        row.Seats.Add(new Seat(step, decision.Id, count, isReturn, changes));
+        row.Seats.Add(new Seat(lifetime.Id, step, decision.Id, count, isReturn, changes));
     }
 
     private async Task<SeatOutcome> SeatAsync(Seat seat)
     {
         var desk = scope.Desk(seat.Step.Who);
-        using var registration = ct.Register(desk.Cancel);
+        using var registration = lifetime.Token.Register(desk.Cancel);
         progress?.Report(seat.Report(FlowStepState.Seated));
 
         SeatOutcome outcome;
@@ -174,7 +174,7 @@ internal sealed class Run(
             }
 
             var count = await SpentAsync(step, decision);
-            rejected.Add(new FlowStep(step.Key.Name, step.Who, FlowStepState.Decided, count, []));
+            rejected.Add(new FlowStep(step.Key.Name, step.Who, FlowStepState.Decided, count, []) { Run = lifetime.Id });
         }
 
         CheckCancellation();
@@ -191,7 +191,7 @@ internal sealed class Run(
 
     private void CheckCancellation()
     {
-        ct.ThrowIfCancellationRequested();
+        lifetime.Check();
         scope.Token.ThrowIfCancellationRequested();
     }
 
@@ -221,13 +221,16 @@ internal sealed class Run(
 
     private sealed record SeatOutcome(Seat Seat, FlowStep Report, Guid? Decision = null, Desk? WaitingDesk = null);
 
-    private sealed record Seat(CasePlan.Step Step, Guid? Previous, int Spent, bool IsReturn, string[] Because)
+    private sealed record Seat(Guid RunId, CasePlan.Step Step, Guid? Previous, int Spent, bool IsReturn, string[] Because)
     {
         internal bool Exhausted => IsReturn && Spent >= Step.Limit;
 
         internal FlowStep Stopped => Report(Exhausted ? FlowStepState.Decided : FlowStepState.Waiting);
 
         internal FlowStep Report(FlowStepState state) =>
-            new(Step.Key.Name, Step.Who, state, Spent, Because);
+            new(Step.Key.Name, Step.Who, state, Spent, Because)
+            {
+                Run = RunId
+            };
     }
 }

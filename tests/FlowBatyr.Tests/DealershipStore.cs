@@ -11,7 +11,12 @@ internal sealed class DealershipStore : IFactStore
     {
         ct.ThrowIfCancellationRequested();
         ledger.Add((floor, fact));
-        return Task.CompletedTask;
+        return AfterSave?.Invoke(fact) ?? Task.CompletedTask;
+    }
+
+    internal Func<StoredFact, Task>? AfterSave
+    {
+        get; init;
     }
 
     internal Func<StoredFact, Task>? AfterRead

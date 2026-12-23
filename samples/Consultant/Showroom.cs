@@ -34,7 +34,7 @@ sealed class Showroom(Scope root, Flow flow, string path, bool scripted)
                     desk.Show(card.Card);
                     break;
                 case StepReported report when report.Session == desk.Id:
-                    desk.Show(report.Step);
+                    await desk.ShowAsync(report.Step);
                     break;
                 case Request request:
                     desk = await HandleAsync(desk, request);

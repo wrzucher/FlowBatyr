@@ -25,3 +25,5 @@
 ## Models
 
 - [Card](shared.md#type-flowbatyr-card) — A fact rendered for one specialist.
+
+- [FlowRun](shared.md#type-flowbatyr-flowrun) — Marks the latest run on a scope. The fact version ID identifies that run.

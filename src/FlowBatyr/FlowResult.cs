@@ -29,7 +29,14 @@ public enum FlowStepState
 }
 
 /// <summary>A seat and the changed inputs that prompted it.</summary>
-public sealed record FlowStep(string Fact, string Who, FlowStepState State, int Returns, IReadOnlyList<string> Because);
+public sealed record FlowStep(string Fact, string Who, FlowStepState State, int Returns, IReadOnlyList<string> Because)
+{
+    /// <summary>The version ID of the FlowRun that reported this step.</summary>
+    public Guid Run
+    {
+        get; init;
+    }
+}
 
 /// <summary>Lists the steps that stopped the run in plan order.</summary>
 /// <remarks>Rejected and exhausted steps show Decided because their last decisions still stand.</remarks>

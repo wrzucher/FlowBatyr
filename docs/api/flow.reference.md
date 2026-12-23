@@ -47,7 +47,7 @@ Runs until no more work can proceed. Checks required values before settlement.
 
 **Remarks**
 
-The caller must run only one plan at a time on a scope.
+A newer run on this scope cancels this call. A save already in progress may still finish.
 
 **Requirements**
 
@@ -64,6 +64,12 @@ The caller must run only one plan at a time on a scope.
 - S9. `AddAiContent<T>` sends the contents of a fact, such as audio or an image, to the model together with its card. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S10. Cancellation of the desk reaches the model call, and a late answer records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S11. `AddAiSpecialist` reads its cards through the registered `Projections`. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- L1. `Flow.RunAsync` records a new `FlowRun` on the scope it starts on. A run on another floor does not replace it. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
+- L3. A newer `FlowRun` on the same scope cancels the desks of the previous run. The previous call throws `OperationCanceledException`. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
+- L4. A run that finds a different `FlowRun` when it starts watching the scope gives up before seating anyone. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
+- L5. Replacing a run does not hide a failure thrown by a specialist. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
+- L6. `FlowRun` stays off specialist desks. Starting again keeps current decisions and their spent returns. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
+- L12. `Flow.RunAsync` checks its marker before returning a result, even if Focus has not yet notified the previous run of its replacement. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
 - P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled and every `CasePlan.Require` holds. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P3. `Flow.RunAsync` treats a recorded `null` as a decision. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
@@ -111,7 +117,7 @@ Keeps decisions current until the caller or the scope cancels.
 
 **Remarks**
 
-Use one runner per scope. Scope cancellation ends the watch normally.
+A newer run cancels the watch. Scope cancellation ends it normally.
 
 **Requirements**
 
@@ -123,6 +129,9 @@ Use one runner per scope. Scope cancellation ends the watch normally.
 - K6. `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
 - K7. Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
 - K8. `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
+- L7. `Flow.KeepAsync` keeps the same `FlowRun` through every refresh. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
+- L8. An idle `Flow.KeepAsync` throws `OperationCanceledException` when another run replaces it and does not start again. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
+- L9. A new `Flow.RunAsync` retires a busy `Flow.KeepAsync` and takes over the remaining work. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
 
 ## Models
 
@@ -174,17 +183,22 @@ A seat and the changed inputs that prompted it.
 
 #### Data
 
-| Name | Type |
-| --- | --- |
-| Fact | string |
-| Who | string |
-| State | [FlowStepState](#type-flowbatyr-flowstepstate) |
-| Returns | int |
-| Because | IReadOnlyList&lt;string&gt; |
+| Name | Type | Description |
+| --- | --- | --- |
+| Fact | string |  |
+| Who | string |  |
+| State | [FlowStepState](#type-flowbatyr-flowstepstate) |  |
+| Returns | int |  |
+| Because | IReadOnlyList&lt;string&gt; |  |
+| Run | Guid | The version ID of the FlowRun that reported this step. |
 
 **Requirements for `Because`**
 
 - C4. `FlowStep.Because` names the unseen facts that caused a repeated seat, and `FlowStep.Returns` counts the returns spent by the step.
+
+**Requirements for `Run`**
+
+- L2. `FlowStep.Run` is the version ID of `FlowRun` for every progress report and every step in `FlowResult.StoppedAt`. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
 
 <a id="type-flowbatyr-flowstepstate"></a>
 

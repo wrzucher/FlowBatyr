@@ -30,6 +30,7 @@ public sealed class CasePlan
     /// <summary>Assigns a named fact, optionally supplying its specialist with the plan.</summary>
     public CasePlan Decide(FactKey fact, string who, Func<IServiceProvider, ISpecialist>? specialist = null)
     {
+        CheckBusinessFact(fact);
         if (Steps.Any(step => step.Key.Name == fact.Name))
         {
             throw new InvalidOperationException($"The plan already decides '{fact.Name}'.");
@@ -45,6 +46,7 @@ public sealed class CasePlan
     /// <summary>Requires a matching non-null value of the named fact.</summary>
     public CasePlan When<T>(FactKey<T> fact, Func<T, bool> condition)
     {
+        CheckBusinessFact(fact);
         ConditionKeys.Add(fact);
         foreach (var step in LastRow)
         {
@@ -76,6 +78,14 @@ public sealed class CasePlan
         }
 
         return this;
+    }
+
+    private static void CheckBusinessFact(FactKey fact)
+    {
+        if (fact.Name == nameof(FlowRun))
+        {
+            throw new InvalidOperationException("FlowRun is reserved for the current run.");
+        }
     }
 
     internal sealed class Step(FactKey fact, string who, Func<IServiceProvider, ISpecialist>? specialist)

@@ -18,3 +18,11 @@ A fact rendered for one specialist.
 | --- | --- |
 | Fact | string |
 | Text | string |
+
+<a id="type-flowbatyr-flowrun"></a>
+
+### FlowRun
+
+[Source](../../src/FlowBatyr/RunLifetime.cs)
+
+Marks the latest run on a scope. The fact version ID identifies that run.
