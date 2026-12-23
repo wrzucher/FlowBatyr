@@ -7,8 +7,6 @@ public sealed class CasePlan
 {
     internal List<Step> Steps { get; } = [];
 
-    internal List<FactKey> ConditionKeys { get; } = [];
-
     private IEnumerable<Step> LastRow => Steps.Skip(Steps[^1].Row);
 
     /// <summary>Groups independent decisions. Each specialist writes at their own desk.</summary>
@@ -47,7 +45,6 @@ public sealed class CasePlan
     public CasePlan When<T>(FactKey<T> fact, Func<T, bool> condition)
     {
         CheckBusinessFact(fact);
-        ConditionKeys.Add(fact);
         foreach (var step in LastRow)
         {
             step.Conditions.Add(new Condition<T>(fact, condition));

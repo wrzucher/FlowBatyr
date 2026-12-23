@@ -2,11 +2,31 @@ using System.Text.Json;
 using FocusBatyr;
 using Microsoft.Extensions.AI;
 
+static class Warehouse
+{
+    internal static readonly FactKey<string> Price = new("Price");
+    internal const string ListPrice = "$24,000";
+
+    internal static async Task<bool> ChangeAsync(Scope scope, Command command)
+    {
+        var current = await scope.GetAsync(Price);
+        if (current is null || current.Id != command.Version)
+        {
+            return false;
+        }
+
+        var next = current.Value == ListPrice ? "$22,800" : ListPrice;
+        await scope.Desk("warehouse").PutAsync(Price, command.Action == "withdraw" ? null : next);
+        return true;
+    }
+}
+
 sealed class Inventory() : Lookup("Stock")
 {
-    protected override string Find(string question)
+    protected override string Find(string question, string? price)
     {
-        const string wagon = "Our five-seat Willow wagon is in stock for $24,000.";
+        var terms = price is null ? ". Price pending." : $" for {price}.";
+        var wagon = "Our five-seat Willow wagon is in stock" + terms;
         return question.Contains("Friday", StringComparison.OrdinalIgnoreCase)
             ? wagon + " Friday pickup needs confirmation."
             : wagon;
@@ -15,8 +35,19 @@ sealed class Inventory() : Lookup("Stock")
 
 sealed class Credit() : Lookup("Finance")
 {
-    protected override string Find(string question) =>
-        "Estimated $400 per month for 60 months at 0% APR with no deposit, subject to credit approval.";
+    protected override string Find(string question, string? price)
+    {
+        if (price is null)
+        {
+            return "A monthly estimate needs a confirmed price.";
+        }
+
+        var amount = decimal.Parse(
+            price,
+            System.Globalization.NumberStyles.Currency,
+            System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+        return $"Estimated ${amount / 60:0} per month for 60 months at 0% APR with no deposit, subject to credit approval.";
+    }
 }
 
 abstract class Lookup(string name) : ISpecialist
@@ -25,11 +56,12 @@ abstract class Lookup(string name) : ISpecialist
     {
         var question = await desk.GetAsync(new FactKey<string>("Question"));
         await desk.GetAsync(new FactKey<string[]>("Needs"));
+        var price = await desk.GetAsync(Warehouse.Price);
         await Task.Delay(2200, desk.Token);
-        await desk.PutAsync(new FactKey<string>(name), Find(question!.Value!));
+        await desk.PutAsync(new FactKey<string>(name), Find(question!.Value!, price?.Value));
     }
 
-    protected abstract string Find(string question);
+    protected abstract string Find(string question, string? price);
 }
 
 sealed class Script : IChatClient
@@ -52,7 +84,7 @@ sealed class Script : IChatClient
         var finance = WantsFinance(cards["Question"]);
         if (cards.TryGetValue("Reply", out var reply))
         {
-            return Review(reply, finance);
+            return Review(reply, finance, cards.GetValueOrDefault("Price"));
         }
 
         if (cards.ContainsKey("Needs"))
@@ -77,14 +109,17 @@ sealed class Script : IChatClient
         return WantsFinance(cards["Question"]) ? $"{stock} {cards["Finance"]}" : stock;
     }
 
-    static string Review(string reply, bool finance)
+    static string Review(string reply, bool finance, string? price)
     {
-        var valid = reply.Contains("$24,000") && !reply.Contains("guaranteed", StringComparison.OrdinalIgnoreCase)
+        var quoted = price is null
+            ? reply.Contains("price pending", StringComparison.OrdinalIgnoreCase) && !reply.Contains('$')
+            : reply.Contains(price);
+        var valid = quoted && !reply.Contains("guaranteed", StringComparison.OrdinalIgnoreCase)
             && (!finance || reply.Contains("estimate", StringComparison.OrdinalIgnoreCase));
         return JsonSerializer.Serialize(new
         {
             Approval = valid ? "approve" : "revise",
-            Correction = valid ? null : "Include $24,000. Label monthly payments as estimates. Make no guarantees."
+            Correction = valid ? null : "Give the current price or say price pending. Label monthly payments as estimates. Make no guarantees."
         });
     }
 

@@ -5,7 +5,7 @@ using FocusBatyr;
 sealed class Conversation : IProgress<FlowStep>
 {
     static readonly FactKey<string> Question = new("Question"), Reply = new("Reply"), Approval = new("Approval");
-    static readonly FactKey[] Inputs = [Question, new FactKey<string[]>("Needs"),
+    static readonly FactKey[] Inputs = [Question, Warehouse.Price, new FactKey<string[]>("Needs"),
         new FactKey<string>("Stock"), new FactKey<string>("Finance")];
 
     readonly Scope scope;
@@ -48,7 +48,15 @@ sealed class Conversation : IProgress<FlowStep>
 
     public void Report(FlowStep step) => events.TryWrite(new StepReported(Id, step));
 
-    internal void Show(Fact fact) => cards[fact.Name] = fact;
+    internal void Show(Fact fact)
+    {
+        cards[fact.Name] = fact;
+        // Only outside inputs start a run. The initial price arrives before the first question.
+        if (fact.Name == Warehouse.Price.Name && cards.ContainsKey(Question.Name))
+        {
+            run = RunAfterAsync(run);
+        }
+    }
 
     internal async Task ShowAsync(FlowStep step)
     {
@@ -67,6 +75,11 @@ sealed class Conversation : IProgress<FlowStep>
 
     public async Task<bool> ApplyAsync(Command command)
     {
+        if (command.Action is "price" or "withdraw")
+        {
+            return await Warehouse.ChangeAsync(scope, command);
+        }
+
         var text = command.Text?.Trim();
         if (command.Action == "ask" && !string.IsNullOrEmpty(text))
         {

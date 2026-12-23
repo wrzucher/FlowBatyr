@@ -30,7 +30,6 @@ CasePlan
     CasePlan Require<T>(fact, condition)
 Flow
     FlowResult RunAsync(plan, scope, progress?, ct?)
-    KeepAsync(plan, scope, progress?, ct?)
 FlowResult
     FlowState State                             Settled, Waiting, ReturnsSpent, Rejected
     IReadOnlyList<FlowStep> StoppedAt           who and which fact the plan stopped at, in plan order
@@ -104,9 +103,6 @@ Limits of the promise
 - **L4.** A run that finds a different `FlowRun` when it starts watching the scope gives up before seating anyone.
 - **L5.** Replacing a run does not hide a failure thrown by a specialist.
 - **L6.** `FlowRun` stays off specialist desks. Starting again keeps current decisions and their spent returns.
-- **L7.** `Flow.KeepAsync` keeps the same `FlowRun` through every refresh.
-- **L8.** An idle `Flow.KeepAsync` throws `OperationCanceledException` when another run replaces it and does not start again.
-- **L9.** A new `Flow.RunAsync` retires a busy `Flow.KeepAsync` and takes over the remaining work.
 - **L10.** `FlowRun` is reserved. A plan cannot decide it or use it as a condition.
 - **L11.** A `FlowFile` cannot declare a fact named `FlowRun`.
 - **L12.** `Flow.RunAsync` checks its marker before returning a result, even if Focus has not yet notified the previous run of its replacement.
@@ -136,6 +132,7 @@ Limits of the promise
 - **W2.** `AddPerson` registers a specialist who decides later at their own desk. After the decision is recorded, `Flow.RunAsync` continues with the next row.
 - **W3.** Replacing a model with a person under the same name changes neither the plan nor the other specialists.
 - **W4.** When the inputs of a person's decision change, `Flow.RunAsync` returns `Waiting` for a new decision and keeps the old one recorded.
+- **W5.** When a waiting specialist took an input that changes before the row finishes, `Flow.RunAsync` seats that specialist again, even if the input was absent.
 
 ## C. Cancellation and progress
 
@@ -143,17 +140,6 @@ Limits of the promise
 - **C2.** Canceling the scope ends `Flow.RunAsync` with `OperationCanceledException`, and nothing is recorded after it.
 - **C3.** `Flow.RunAsync` reports each seat to `IProgress<FlowStep>` before the specialist starts and after the specialist finishes, with the fact, the name, and the outcome.
 - **C4.** `FlowStep.Because` names the unseen facts that caused a repeated seat, and `FlowStep.Returns` counts the returns spent by the step.
-
-## K. Keeping decisions fresh
-
-- **K1.** `Flow.KeepAsync` settles the plan and refreshes it after each change made outside the plan, until its token or its scope is canceled.
-- **K2.** `Flow.KeepAsync` seats only the specialists affected by a change. A write that is on nobody's desk seats nobody.
-- **K3.** `Flow.KeepAsync` whose plan spent its returns seats nobody until a change arrives from outside the plan.
-- **K4.** `Flow.KeepAsync` continues when the decision it waits for is recorded, even if no other specialist sees that fact.
-- **K5.** `Flow.KeepAsync` takes into account the latest state of every change that arrives while the plan runs.
-- **K6.** `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions.
-- **K7.** Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally.
-- **K8.** `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way.
 
 ## V. Projections
 

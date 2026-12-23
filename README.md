@@ -14,7 +14,7 @@ A buyer asks about monthly payments. Stock and finance check together. A consult
 
 ![The consultant desk after one return](docs/consultant.jpg)
 
-**Try the [consultant](samples/Consultant)** with .NET 10. Run `dotnet run` in `samples/Consultant`. Open the local address printed by the host. No key is needed. Ask the prepared question. Watch for the missing price. Add Friday pickup while someone is working. Select a card to inspect its inputs. Remove the price by hand to see a refusal.
+**Try the [consultant](samples/Consultant)** with .NET 10. Run `dotnet run` in `samples/Consultant`. Open the local address printed by the host. No key is needed. Ask the prepared question. Watch for the missing price. Add Friday pickup while someone is working. Change or withdraw the warehouse price below Inventory. Watch the quote and monthly estimate refresh. Select a card to inspect its inputs. Remove the price by hand to see a refusal.
 
 One local conversation is shared across tabs. Sending adds the approved text to that conversation. **New conversation** reloads [consultant.yaml](samples/Consultant/consultant.yaml). For a real model, supply `AI__Endpoint`, `AI__Model` and `AI__Key` through local configuration. The provider must support OpenAI chat and structured replies. It receives the visible cards and instructions.
 
@@ -80,19 +80,19 @@ var result = await flow.RunAsync(plan, turn);
 
 ## Keep a desk live
 
-`KeepAsync` follows outside changes under one `FlowRun`. A new `RunAsync` or `KeepAsync` on the same scope cancels the previous call with `OperationCanceledException`. Compare `step.Run` with the ID of the current `FlowRun` fact to ignore late reports. A fresh observer receives current cards first. Use `RunAsync` when the application needs a final state.
+Let the application watch the inputs it owns. Here the buyer writes Question and the warehouse writes Price. A fresh desk receives their current values first.
 
 ```csharp
-var progress = new Progress<FlowStep>(s => Console.WriteLine($"{s.Who} {s.State}"));
-var screen = turn.Desk("screen", typeof(Draft), typeof(Verdict));
-await Task.WhenAll(flow.KeepAsync(plan, turn, progress, ct), ShowAsync());
-
-async Task ShowAsync()
+var watcher = turn.Desk("watcher", typeof(Question), typeof(Price));
+await foreach (var _ in watcher.ChangesAsync(ct))
 {
-    await foreach (var fact in screen.ChangesAsync(ct))
-        Console.WriteLine($"{fact.Name} by {fact.Author}, outdated = {await turn.IsOutdatedAsync(fact)}");
+    await flow.RunAsync(plan, turn, progress, ct);
 }
 ```
+
+Watch only outside inputs and expect an extra pass if the run already handled a change. The stream reports a withdrawal only for a card it has already shown.
+
+Each run replaces the previous one on that scope. Compare `step.Run` with the current `FlowRun` fact ID to ignore late progress. The sample also checks `IsOutdatedAsync` when it displays a card.
 
 ## Inspect a model call
 
@@ -102,6 +102,7 @@ Register an `IAiJournal` before building the service provider. Each attempt reac
 
 - Run replacement works within one process on a shared Focus scope. The latest marker saved there wins. Specialists must await their work. Cancellation cannot recall a save already in progress. An older save can land last. If its recorded question changed, the answer is outdated. To exclude late saves, cancel and await the previous call before starting the next one.
 - Reserve the name `FlowRun` for Flow. Do not declare it on a shared floor or expose it to specialists.
+- Return counts survive a new call only when a correction cites the draft it returned. A new call can ask a waiting specialist again.
 - Work can continue while inputs keep changing. Specialists must finish and avoid triggering endless outside writes.
 - Give dependent steps different authors. Focus ignores an author's own writes.
 - Keep the verdict separate from the correction. Only the correction should send the draft back. Focus saves each fact separately.

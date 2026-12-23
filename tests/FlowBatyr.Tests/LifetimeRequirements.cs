@@ -20,7 +20,9 @@ public sealed class LifetimeRequirements
         var sale = showroom.Open(new Turn("sale"));
         var flow = services.Runner();
         var plan = new CasePlan();
-        var live = flow.KeepAsync(plan, sale, ct: TestToken);
+        var quote = new PausedQuote();
+        var active = flow.RunAsync(quote.Plan(), sale, ct: TestToken);
+        await Reached(quote.Started.Task);
         var original = await sale.GetAsync<FlowRun>();
 
         // Act
@@ -28,14 +30,14 @@ public sealed class LifetimeRequirements
         var first = await showroom.GetAsync<FlowRun>();
         await flow.RunAsync(plan, showroom, ct: TestToken);
         var second = await showroom.GetAsync<FlowRun>();
+        quote.Release.SetResult();
+        var result = await active;
 
         // Assert
         Assert.NotEqual(first!.Id, second!.Id);
         Assert.NotEqual(original!.Id, second.Id);
         Assert.Equal(original.Id, (await sale.GetAsync<FlowRun>())!.Id);
-        Assert.False(live.IsCompleted);
-        sale.Cancel();
-        await Reached(live);
+        Assert.True(result.Settled);
     }
 
     /// <summary>L2. `FlowStep.Run` is the version ID of `FlowRun` for every progress report and every step in `FlowResult.StoppedAt`.</summary>
@@ -167,83 +169,6 @@ public sealed class LifetimeRequirements
         Assert.Equal(current!.Id, stop.Run);
     }
 
-    /// <summary>L7. `Flow.KeepAsync` keeps the same `FlowRun` through every refresh.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.KeepAsync))]
-    public async Task Both_live_quotes_belong_to_the_same_run()
-    {
-        // Arrange
-        using var services = Services().BuildServiceProvider();
-        var turn = services.Open();
-        var screen = new QuoteScreen();
-        var plan = new CasePlan().Decide<Answer>(Writer);
-        var live = services.Runner().KeepAsync(plan, turn, screen, TestToken);
-        await Reached(screen.First.Task);
-        var first = await turn.GetAsync<FlowRun>();
-
-        // Act
-        await turn.Desk(Customer).PutAsync(new Request("Wagon"));
-        await Reached(screen.Second.Task);
-        var current = await turn.GetAsync<FlowRun>();
-        turn.Cancel();
-        await Reached(live);
-
-        // Assert
-        Assert.Equal(first!.Id, current!.Id);
-        Assert.Equal(first.Id, (await screen.First.Task).Run);
-        Assert.Equal(first.Id, (await screen.Second.Task).Run);
-    }
-
-    /// <summary>L8. An idle `Flow.KeepAsync` throws `OperationCanceledException` when another run replaces it and does not start again.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.KeepAsync))]
-    public async Task A_replaced_idle_watch_cannot_reclaim_the_turn()
-    {
-        // Arrange
-        using var services = Services().AddPerson(Reviewer).BuildServiceProvider();
-        var turn = services.Open();
-        var flow = services.Runner();
-        var plan = new CasePlan().Decide<Verdict>(Reviewer);
-        var live = flow.KeepAsync(plan, turn, ct: TestToken);
-        var before = await turn.GetAsync<FlowRun>();
-
-        // Act
-        GC.Collect();
-        var replacement = await flow.RunAsync(plan, turn, ct: TestToken);
-        var owner = Assert.Single(replacement.StoppedAt).Run;
-
-        // Assert
-        await Assert.ThrowsAsync<OperationCanceledException>(() => Reached(live));
-        Assert.NotEqual(before!.Id, owner);
-        var current = await turn.GetAsync<FlowRun>();
-        Assert.Equal(owner, current!.Id);
-    }
-
-    /// <summary>L9. A new `Flow.RunAsync` retires a busy `Flow.KeepAsync` and takes over the remaining work.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.KeepAsync))]
-    public async Task An_immediate_quote_replaces_a_live_draft_in_progress()
-    {
-        // Arrange
-        var pause = new PausedQuote();
-        using var services = Services().BuildServiceProvider();
-        var turn = services.Open();
-        await turn.Desk(Customer).PutAsync(new Request("Coupe"));
-        var flow = services.Runner();
-        var live = flow.KeepAsync(pause.Plan(), turn, ct: TestToken);
-        await Reached(pause.Started.Task);
-
-        // Act
-        var plan = new CasePlan().Decide<Answer>(Writer);
-        var result = await flow.RunAsync(plan, turn, ct: TestToken);
-        pause.Release.SetResult();
-
-        // Assert
-        await Assert.ThrowsAsync<OperationCanceledException>(() => Reached(live));
-        Assert.True(result.Settled);
-        Assert.Equal("Coupe", (await turn.GetAsync<Answer>())!.Value!.Text);
-    }
-
     /// <summary>L10. `FlowRun` is reserved. A plan cannot decide it or use it as a condition.</summary>
     [FactAttribute]
     [Requirement<CasePlan>(nameof(CasePlan.Decide))]
@@ -337,20 +262,6 @@ public sealed class LifetimeRequirements
             }
 
             await desk.PutAsync(new Answer("Old offer"));
-        }
-    }
-
-    private sealed class QuoteScreen : IProgress<FlowStep>
-    {
-        internal readonly TaskCompletionSource<FlowStep> First = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal readonly TaskCompletionSource<FlowStep> Second = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public void Report(FlowStep step)
-        {
-            if (step.State == FlowStepState.Decided && !First.TrySetResult(step))
-            {
-                Second.TrySetResult(step);
-            }
         }
     }
 }

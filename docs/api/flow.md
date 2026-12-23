@@ -10,8 +10,6 @@ Seats specialists for missing or outdated decisions.
 
 - [RunAsync](flow.reference.md#type-flowbatyr-flow-runasync) — Runs until no more work can proceed. Checks required values before settlement.
 
-- [KeepAsync](flow.reference.md#type-flowbatyr-flow-keepasync) — Keeps decisions current until the caller or the scope cancels.
-
 ## Models
 
 - [FlowResult](flow.reference.md#type-flowbatyr-flowresult) — Lists the steps that stopped the run in plan order.

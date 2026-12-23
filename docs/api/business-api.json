@@ -1605,8 +1605,26 @@
             },
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.A_new_request_leaves_the_independent_clearance_alone",
+                "name": "A_new_request_leaves_the_independent_clearance_alone",
+                "summary": "P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.An_explicitly_empty_answer_is_a_decision",
                 "name": "An_explicitly_empty_answer_is_a_decision",
+                "summary": "P3. `Flow.RunAsync` treats a recorded `null` as a decision.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.An_empty_verdict_releases_dispatch_even_without_a_reader",
+                "name": "An_empty_verdict_releases_dispatch_even_without_a_reader",
                 "summary": "P3. `Flow.RunAsync` treats a recorded `null` as a decision.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
@@ -1806,167 +1824,14 @@
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/WaitingRequirements.cs"
               }
-            }
-          ],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FlowBatyr|M:FlowBatyr.Flow.KeepAsync(FlowBatyr.CasePlan,FocusBatyr.Scope,System.IProgress{FlowBatyr.FlowStep},System.Threading.CancellationToken)",
-            "name": "KeepAsync",
-            "summary": "Keeps decisions current until the caller or the scope cancels.",
-            "remarks": "A newer run cancels the watch. Scope cancellation ends it normally.",
-            "sourceFile": "../../src/FlowBatyr/Flow.cs"
-          },
-          "parameters": [
-            {
-              "name": "plan",
-              "type": {
-                "name": "CasePlan",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": ""
-            },
-            {
-              "name": "scope",
-              "type": {
-                "name": "Scope",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": ""
-            },
-            {
-              "name": "progress",
-              "type": {
-                "name": "IProgress",
-                "arguments": [
-                  {
-                    "name": "FlowStep",
-                    "modelId": "A:FlowBatyr|T:FlowBatyr.FlowStep",
-                    "arguments": [],
-                    "suffix": ""
-                  }
-                ],
-                "suffix": "?"
-              },
-              "description": ""
-            },
-            {
-              "name": "ct",
-              "type": {
-                "name": "CancellationToken",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": ""
-            }
-          ],
-          "returnType": {
-            "name": "Task",
-            "arguments": [],
-            "suffix": ""
-          },
-          "returns": "",
-          "requirements": [
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.Live_quotes_follow_the_buyer_and_release_old_desks",
-                "name": "Live_quotes_follow_the_buyer_and_release_old_desks",
-                "summary": "K1. `Flow.KeepAsync` settles the plan and refreshes it after each change made outside the plan, until its token or its scope is canceled.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/KeepRequirements.cs"
-              }
             },
             {
               "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.Only_the_consultant_reacts_to_a_changed_request",
-                "name": "Only_the_consultant_reacts_to_a_changed_request",
-                "summary": "K2. `Flow.KeepAsync` seats only the specialists affected by a change. A write that is on nobody's desk seats nobody.",
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.WaitingRequirements.The_clerk_retries_when_stock_arrives_during_the_same_row",
+                "name": "The_clerk_retries_when_stock_arrives_during_the_same_row",
+                "summary": "W5. When a waiting specialist took an input that changes before the row finishes, `Flow.RunAsync` seats that specialist again, even if the input was absent.",
                 "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/KeepRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.An_exhausted_quote_stays_stopped_until_the_buyer_changes_it",
-                "name": "An_exhausted_quote_stays_stopped_until_the_buyer_changes_it",
-                "summary": "K3. `Flow.KeepAsync` whose plan spent its returns seats nobody until a change arrives from outside the plan.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/KeepRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.A_persons_first_null_decision_releases_the_row_even_without_readers",
-                "name": "A_persons_first_null_decision_releases_the_row_even_without_readers",
-                "summary": "K4. `Flow.KeepAsync` continues when the decision it waits for is recorded, even if no other specialist sees that fact.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/KeepRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.A_change_after_the_first_condition_was_read_is_pending_for_the_next_pass",
-                "name": "A_change_after_the_first_condition_was_read_is_pending_for_the_next_pass",
-                "summary": "K5. `Flow.KeepAsync` takes into account the latest state of every change that arrives while the plan runs.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/KeepRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.The_host_restarts_a_failed_review_without_repeating_the_draft",
-                "name": "The_host_restarts_a_failed_review_without_repeating_the_draft",
-                "summary": "K6. `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/KeepRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.The_caller_cancels_the_watch_but_closing_the_conversation_ends_it_normally",
-                "name": "The_caller_cancels_the_watch_but_closing_the_conversation_ends_it_normally",
-                "summary": "K7. Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/KeepRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.KeepRequirements.The_clerk_resumes_when_the_missing_stock_arrives",
-                "name": "The_clerk_resumes_when_the_missing_stock_arrives",
-                "summary": "K8. `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/KeepRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.Both_live_quotes_belong_to_the_same_run",
-                "name": "Both_live_quotes_belong_to_the_same_run",
-                "summary": "L7. `Flow.KeepAsync` keeps the same `FlowRun` through every refresh.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.A_replaced_idle_watch_cannot_reclaim_the_turn",
-                "name": "A_replaced_idle_watch_cannot_reclaim_the_turn",
-                "summary": "L8. An idle `Flow.KeepAsync` throws `OperationCanceledException` when another run replaces it and does not start again.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.LifetimeRequirements.An_immediate_quote_replaces_a_live_draft_in_progress",
-                "name": "An_immediate_quote_replaces_a_live_draft_in_progress",
-                "summary": "L9. A new `Flow.RunAsync` retires a busy `Flow.KeepAsync` and takes over the remaining work.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/LifetimeRequirements.cs"
+                "sourceFile": "../../tests/FlowBatyr.Tests/WaitingRequirements.cs"
               }
             }
           ],

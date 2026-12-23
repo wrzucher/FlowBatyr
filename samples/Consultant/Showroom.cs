@@ -51,6 +51,7 @@ sealed class Showroom(Scope root, Flow flow, string path, bool scripted)
         var id = Guid.NewGuid();
         var scope = root.Open(new Visit(id.ToString()));
         await file.OpenAsync(scope);
+        await scope.Desk("warehouse").PutAsync(Warehouse.Price, Warehouse.ListPrice);
         return new Conversation(id, scope, file.Plan, flow, events.Writer);
     }
 

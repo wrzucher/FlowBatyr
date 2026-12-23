@@ -41,10 +41,6 @@ internal sealed class Run(
         }
     }
 
-    internal IEnumerable<CancellationToken> WaitingTokens(FlowResult result) =>
-        waiting.Where(pair => result.StoppedAt.Any(stop => stop.Fact == pair.Key.Key.Name))
-            .Select(pair => pair.Value.Desk.Token);
-
     private bool CanStart(Seat seat) => !seat.Exhausted && !waiting.ContainsKey(seat.Step);
 
     private async Task<NextRow> NextAsync()

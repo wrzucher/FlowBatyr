@@ -64,6 +64,30 @@ public sealed class PlanRequirements
         Assert.Empty(reports);
     }
 
+    /// <summary>P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody.</summary>
+    [FactAttribute]
+    [Requirement<Flow>(nameof(Flow.RunAsync))]
+    public async Task A_new_request_leaves_the_independent_clearance_alone()
+    {
+        // Arrange
+        using var services = Services().With("manager", desk => desk.PutAsync(new Escalation(false)))
+            .BuildServiceProvider();
+        var turn = services.Open();
+        var plan = new CasePlan().Decide<Escalation>("manager").Decide<Answer>(Writer);
+        var flow = services.Runner();
+        await flow.RunAsync(plan, turn, ct: TestToken);
+        var reports = new Reports();
+
+        // Act
+        await turn.Desk(Customer).PutAsync(new Request("Delivery"));
+        await flow.RunAsync(plan, turn, reports, TestToken);
+
+        // Assert
+        var seated = Assert.Single(reports, step => step.State == FlowStepState.Seated);
+        Assert.Equal(Writer, seated.Who);
+        Assert.Equal("Delivery", (await turn.GetAsync<Answer>())!.Value!.Text);
+    }
+
     /// <summary>P3. `Flow.RunAsync` treats a recorded `null` as a decision.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.RunAsync))]
@@ -80,6 +104,34 @@ public sealed class PlanRequirements
         // Assert
         Assert.True(result.Settled);
         Assert.Equal(silence.Id, (await turn.GetAsync<Answer>())!.Id);
+    }
+
+    /// <summary>P3. `Flow.RunAsync` treats a recorded `null` as a decision.</summary>
+    [FactAttribute]
+    [Requirement<Flow>(nameof(Flow.RunAsync))]
+    public async Task An_empty_verdict_releases_dispatch_even_without_a_reader()
+    {
+        // Arrange
+        using var services = Services().AddPerson("manager").AddPerson(Reviewer)
+            .With("dispatch", desk => desk.PutAsync(Topic, "ready")).BuildServiceProvider();
+        var plan = new CasePlan()
+            .AtOnce(row => row.Decide<Escalation>("manager").Decide<Answer>(Writer).Decide<Verdict>(Reviewer))
+            .Decide(Topic, "dispatch");
+        var turn = services.Open();
+        var flow = services.Runner();
+        var waiting = await flow.RunAsync(plan, turn, ct: TestToken);
+
+        // Act
+        await turn.Desk("manager").PutAsync(new Escalation(false));
+        var pending = await flow.RunAsync(plan, turn, ct: TestToken);
+        await turn.Desk(Reviewer).PutAsync<Verdict>(null);
+        var result = await flow.RunAsync(plan, turn, ct: TestToken);
+
+        // Assert
+        Assert.Equal(["manager", Reviewer], waiting.StoppedAt.Select(step => step.Who));
+        Assert.Equal(Reviewer, Assert.Single(pending.StoppedAt).Who);
+        Assert.True(result.Settled);
+        Assert.Equal("ready", (await turn.GetAsync(Topic))!.Value);
     }
 
     /// <summary>P4. `CasePlan.When` skips a step while its condition does not hold. An absent fact and a `null` value do not satisfy a condition.</summary>

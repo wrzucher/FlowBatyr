@@ -27,6 +27,10 @@ button:not(.card):disabled{opacity:.48;cursor:default}
 .badge{font-size:12px;font-weight:650;background:#dfebdf;color:#235b49;border-radius:20px;padding:5px 11px}
 .warn{background:#ffebd7;color:#964412}
 #cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.inventory{display:flex;flex-direction:column;gap:8px;min-width:0}
+.inventory .card{flex:1}
+.prices{display:flex;flex-wrap:wrap;gap:6px}
+.prices button{font-size:13px;padding:7px 10px}
 .card{display:flex;flex-direction:column;gap:10px;min-width:0;text-align:left;padding:17px 19px;border-radius:16px;font-weight:400;transition:background .4s}
 .card:disabled{cursor:default}
 .card strong{font-size:15px;letter-spacing:-.2px}
@@ -112,7 +116,15 @@ for (const [name,title] of Object.entries(names)) {
   card.innerHTML = '<span class="row"><strong></strong><span></span></span><span class="value"></span><small></small>';
   card.querySelector('strong').textContent = title;
   card.onclick = () => inspect(fact(name));
-  $('cards').append(card);
+  if (name === 'Stock') {
+    const inventory = document.createElement('div');
+    inventory.className = 'inventory';
+    inventory.innerHTML = '<div class="prices"><button id="price"></button><button id="withdraw">Withdraw price</button></div>';
+    inventory.prepend(card);
+    $('cards').append(inventory);
+  } else {
+    $('cards').append(card);
+  }
 }
 
 function inspect(card) {
@@ -187,6 +199,10 @@ function controls() {
   const reply = fact('Reply'), sent = reply && view.sent === reply.id;
   const ready = reply && !sent && view.state !== 'Working' && !pending;
   const approved = ready && view.approved === reply.id;
+  const price = fact('Price');
+  $('price').textContent = price && !price.value ? 'Restore price' : 'Change price';
+  $('price').disabled = !price || !fact('Stock') || pending;
+  $('withdraw').disabled = $('price').disabled || !price?.value;
   $('editor').hidden = !editing;
   $('edit').disabled = !ready || !!editing;
   $('save').disabled = !ready || editing !== reply.id || !$('draft').value.trim();
@@ -216,6 +232,8 @@ async function command(action, text, version) {
   finally { pending = false; controls(); }
 }
 
+$('price').onclick = () => command('price', null, fact('Price').id);
+$('withdraw').onclick = () => command('withdraw', null, fact('Price').id);
 $('edit').onclick = () => {
   editing = fact('Reply').id;
   $('draft').value = fact('Reply').value;

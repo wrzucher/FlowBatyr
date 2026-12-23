@@ -18,16 +18,20 @@ Specialists:
   consultant:
     How: |
       Write a brief reply to the buyer. Use the latest request and only the desks selected in Needs.
-      Quote the price. Qualify monthly figures as estimates. Address any relevant correction.
+      Quote the current Price. If absent, say price pending and give no figures. Qualify monthly figures as estimates. Address any relevant correction.
   supervisor:
     How: |
-      Review the reply against the request and the selected desks. Require the price and honest terms.
+      Review the reply against the request and the selected desks. Require the current Price and honest terms.
+      If Price is absent, require price pending and no figures.
       Never allow guaranteed credit or delivery. Give one actionable Correction on revise, null on approve.
 
 Facts:
   Question:
     From: buyer
     Seen: { everyone: "{value}" }
+  Price:
+    From: warehouse
+    Seen: { inventory: "{value}", credit: "{value}", consultant: "{value}", supervisor: "{value}" }
   Needs:
     By: planner
     Several: yes

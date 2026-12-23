@@ -72,6 +72,8 @@ A newer run on this scope cancels this call. A save already in progress may stil
 - L12. `Flow.RunAsync` checks its marker before returning a result, even if Focus has not yet notified the previous run of its replacement. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
 - P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled and every `CasePlan.Require` holds. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+- P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+- P3. `Flow.RunAsync` treats a recorded `null` as a decision. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P3. `Flow.RunAsync` treats a recorded `null` as a decision. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P7. `Flow.RunAsync` settles a plan whose remaining steps are switched off by `CasePlan.When`, leaving their facts absent. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P8. `Flow.RunAsync` seats the specialist supplied to `CasePlan.Decide` with the plan, and otherwise the keyed `ISpecialist` registered under the step's name. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
@@ -95,43 +97,7 @@ A newer run on this scope cancels this call. A save already in progress may stil
 - W2. `AddPerson` registers a specialist who decides later at their own desk. After the decision is recorded, `Flow.RunAsync` continues with the next row. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
 - W3. Replacing a model with a person under the same name changes neither the plan nor the other specialists. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
 - W4. When the inputs of a person's decision change, `Flow.RunAsync` returns `Waiting` for a new decision and keeps the old one recorded. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
-
-<a id="type-flowbatyr-flow-keepasync"></a>
-
-#### KeepAsync
-
-Keeps decisions current until the caller or the scope cancels.
-
-[Source](../../src/FlowBatyr/Flow.cs)
-
-**Parameters**
-
-| Name | Type |
-| --- | --- |
-| plan | CasePlan |
-| scope | Scope |
-| progress | IProgress&lt;[FlowStep](#type-flowbatyr-flowstep)&gt;? |
-| ct | CancellationToken |
-
-**Returns:** Task
-
-**Remarks**
-
-A newer run cancels the watch. Scope cancellation ends it normally.
-
-**Requirements**
-
-- K1. `Flow.KeepAsync` settles the plan and refreshes it after each change made outside the plan, until its token or its scope is canceled. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
-- K2. `Flow.KeepAsync` seats only the specialists affected by a change. A write that is on nobody's desk seats nobody. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
-- K3. `Flow.KeepAsync` whose plan spent its returns seats nobody until a change arrives from outside the plan. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
-- K4. `Flow.KeepAsync` continues when the decision it waits for is recorded, even if no other specialist sees that fact. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
-- K5. `Flow.KeepAsync` takes into account the latest state of every change that arrives while the plan runs. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
-- K6. `Flow.KeepAsync` throws the failure of a specialist to its caller. Calling it again continues from the recorded decisions. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
-- K7. Canceling the caller's token ends `Flow.KeepAsync` with `OperationCanceledException`. Canceling its scope ends it normally. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
-- K8. `Flow.KeepAsync` seats a waiting specialist again when an input they took changes, including an input that was absent. A job whose data arrives later finishes this way. — [Source](../../tests/FlowBatyr.Tests/KeepRequirements.cs)
-- L7. `Flow.KeepAsync` keeps the same `FlowRun` through every refresh. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
-- L8. An idle `Flow.KeepAsync` throws `OperationCanceledException` when another run replaces it and does not start again. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
-- L9. A new `Flow.RunAsync` retires a busy `Flow.KeepAsync` and takes over the remaining work. — [Source](../../tests/FlowBatyr.Tests/LifetimeRequirements.cs)
+- W5. When a waiting specialist took an input that changes before the row finishes, `Flow.RunAsync` seats that specialist again, even if the input was absent. — [Source](../../tests/FlowBatyr.Tests/WaitingRequirements.cs)
 
 ## Models
 

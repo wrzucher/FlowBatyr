@@ -108,4 +108,57 @@ public sealed class WaitingRequirements
         Assert.Equal(approval!.Id, old!.Id);
         Assert.True(await turn.IsOutdatedAsync(old));
     }
+
+    /// <summary>W5. When a waiting specialist took an input that changes before the row finishes, `Flow.RunAsync` seats that specialist again, even if the input was absent.</summary>
+    [FactAttribute]
+    [Requirement<Flow>(nameof(Flow.RunAsync))]
+    public async Task The_clerk_retries_when_stock_arrives_during_the_same_row()
+    {
+        // Arrange
+        var screen = new WaitingScreen();
+        var release = Signal();
+        using var services = Services().With(Writer, async desk =>
+        {
+            if (await desk.GetAsync<Stock>() is { Value: { } stock })
+            {
+                await desk.PutAsync(new Answer(stock.Model));
+            }
+        }).With(Reviewer, _ => release.Task).BuildServiceProvider();
+        var turn = services.Open();
+        var plan = new CasePlan().AtOnce(row => row.Decide<Answer>(Writer).Decide<Verdict>(Reviewer));
+
+        // Act
+        var run = services.Runner().RunAsync(plan, turn, screen, TestToken);
+        await Reached(screen.ClerkWaiting.Task);
+        await turn.Desk("warehouse").PutAsync(new Stock("Coupe"));
+        release.SetResult();
+        var result = await run;
+
+        // Assert
+        Assert.Equal("Coupe", (await turn.GetAsync<Answer>())!.Value!.Text);
+        Assert.Equal(Reviewer, Assert.Single(result.StoppedAt).Who);
+        Assert.Equal(1, screen.ReviewerSeats);
+    }
+
+    [FocusBatyr.SeenBy(Writer)]
+    private sealed record Stock(string Model);
+
+    private sealed class WaitingScreen : IProgress<FlowStep>
+    {
+        internal readonly TaskCompletionSource ClerkWaiting = Signal();
+        internal int ReviewerSeats;
+
+        public void Report(FlowStep step)
+        {
+            if (step.Who == Writer && step.State == FlowStepState.Waiting)
+            {
+                ClerkWaiting.TrySetResult();
+            }
+
+            if (step.Who == Reviewer && step.State == FlowStepState.Seated)
+            {
+                ReviewerSeats++;
+            }
+        }
+    }
 }
