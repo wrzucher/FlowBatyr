@@ -4,25 +4,14 @@
 
 ## Models
 
-<a id="type-flowbatyr-card"></a>
+<a id="type-flowbatyr-callstate"></a>
 
-### Card
+### CallState
 
-[Source](../../src/FlowBatyr/Projections.cs)
+The outcome of a single specialist invocation.
 
-A fact rendered for one specialist.
-
-#### Data
-
-| Name | Type |
+| Value | Description |
 | --- | --- |
-| Fact | string |
-| Text | string |
-
-<a id="type-flowbatyr-flowrun"></a>
-
-### FlowRun
-
-[Source](../../src/FlowBatyr/RunLifetime.cs)
-
-Marks the latest run on a scope. The fact version ID identifies that run.
+| Completed = 0 | The specialist returned normally. |
+| Failed = 1 | Resolution or execution failed. |
+| Canceled = 2 | The desk, its scope or the caller canceled this invocation. |

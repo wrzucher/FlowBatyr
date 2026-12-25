@@ -1,144 +1,141 @@
 using FocusBatyr;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FlowBatyr;
 
-/// <summary>An ordered set of decisions to make on a scope.</summary>
+/// <summary>An ordered list of specialist groups with an optional final lead.</summary>
 public sealed class CasePlan
 {
-    internal List<Step> Steps { get; } = [];
+    private readonly List<IReadOnlyList<string>> groups = [];
+    private readonly Dictionary<string, Func<IServiceProvider, ISpecialist>> bindings = [];
 
-    private IEnumerable<Step> LastRow => Steps.Skip(Steps[^1].Row);
+    internal IReadOnlyList<IReadOnlyList<string>> Groups => groups;
 
-    /// <summary>Groups independent decisions. Each specialist writes at their own desk.</summary>
-    public CasePlan AtOnce(Action<CasePlan> steps)
+    internal LeadCall? Final
     {
-        var first = Steps.Count;
-        steps(this);
-        foreach (var step in Steps.Skip(first))
-        {
-            step.Row = first;
-        }
-
-        return this;
+        get; private set;
     }
 
-    /// <summary>Assigns the fact named after T to a registered specialist.</summary>
-    public CasePlan Decide<T>(string who) => Decide(typeof(T), who);
+    /// <summary>Calls a single specialist after all previous groups have finished.</summary>
+    public CasePlan Call(string who) => Together(who);
 
-    /// <summary>Assigns a named fact, optionally supplying its specialist with the plan.</summary>
-    public CasePlan Decide(FactKey fact, string who, Func<IServiceProvider, ISpecialist>? specialist = null)
+    /// <summary>Runs specialists at separate desks on the same live turn.</summary>
+    public CasePlan Together(params string[] specialists)
     {
-        CheckBusinessFact(fact);
-        if (Steps.Any(step => step.Key.Name == fact.Name))
+        CheckOpen();
+        ArgumentNullException.ThrowIfNull(specialists);
+        ArgumentOutOfRangeException.ThrowIfZero(specialists.Length);
+        var members = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var who in specialists)
         {
-            throw new InvalidOperationException($"The plan already decides '{fact.Name}'.");
-        }
-
-        Steps.Add(new Step(fact, who, specialist) { Row = Steps.Count });
-        return this;
-    }
-
-    /// <summary>Requires a matching value of the fact named after T.</summary>
-    public CasePlan When<T>(Func<T, bool> condition) => When(new FactKey<T>(typeof(T).Name), condition);
-
-    /// <summary>Requires a matching non-null value of the named fact.</summary>
-    public CasePlan When<T>(FactKey<T> fact, Func<T, bool> condition)
-    {
-        CheckBusinessFact(fact);
-        foreach (var step in LastRow)
-        {
-            step.Conditions.Add(new Condition<T>(fact, condition));
-        }
-
-        return this;
-    }
-
-    /// <summary>Checks the decision named after T when all work is done.</summary>
-    public CasePlan Require<T>(Func<T, bool> condition) => Require(new FactKey<T>(typeof(T).Name), condition);
-
-    /// <summary>Checks a decision in the last row. A null value fails the check.</summary>
-    public CasePlan Require<T>(FactKey<T> fact, Func<T, bool> condition)
-    {
-        var step = LastRow.FirstOrDefault(s => s.Key.Name == fact.Name)
-            ?? throw new InvalidOperationException($"The last row does not decide '{fact.Name}'.");
-        step.Require(condition);
-        return this;
-    }
-
-    /// <summary>Gives each step in the last row its own revision limit.</summary>
-    public CasePlan Returns(int count)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(count);
-        foreach (var step in LastRow)
-        {
-            step.Limit = count;
-        }
-
-        return this;
-    }
-
-    private static void CheckBusinessFact(FactKey fact)
-    {
-        if (fact.Name == nameof(FlowRun))
-        {
-            throw new InvalidOperationException("FlowRun is reserved for the current run.");
-        }
-    }
-
-    internal sealed class Step(FactKey fact, string who, Func<IServiceProvider, ISpecialist>? specialist)
-    {
-        internal FactKey<object> Key { get; } = new(fact.Name);
-
-        internal string Who => who;
-
-        internal ISpecialist? CreateSpecialist(IServiceProvider services) => specialist?.Invoke(services);
-
-        internal int Row
-        {
-            get; set;
-        }
-
-        private readonly List<Predicate<object?>> requirements = [];
-
-        internal void Require<T>(Func<T, bool> condition) =>
-            requirements.Add(value => value is T typed && condition(typed));
-
-        internal bool HasRequirements => requirements.Count > 0;
-
-        internal bool Accepts(object? value) => requirements.All(accept => accept(value));
-
-        internal int Limit
-        {
-            get; set;
-        }
-
-        internal List<Condition> Conditions { get; } = [];
-
-        internal async Task<bool> AppliesAsync(Scope scope)
-        {
-            foreach (var condition in Conditions)
+            ArgumentException.ThrowIfNullOrWhiteSpace(who);
+            if (!members.Add(who))
             {
-                if (!await condition.HoldsAsync(scope))
+                throw new ArgumentException($"Role '{who}' occurs twice in one group.", nameof(specialists));
+            }
+        }
+
+        groups.Add([.. specialists]);
+        return this;
+    }
+
+    /// <summary>Ends the plan with a single author who must supply an answer.</summary>
+    public CasePlan Lead<T>(string who, FactKey<T> answer) => Finish(who, answer, null, 1);
+
+    /// <summary>Ends the plan with a reviewed answer. Attempts include the first draft.</summary>
+    public CasePlan Lead<T>(string who, FactKey<T> answer, string reviewer, int attempts)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reviewer);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(attempts);
+        if (who == reviewer)
+        {
+            throw new ArgumentException("A lead cannot review its own draft.", nameof(reviewer));
+        }
+
+        return Finish(who, answer, reviewer, attempts);
+    }
+
+    internal CasePlan Bind(string who, Func<IServiceProvider, ISpecialist> create)
+    {
+        bindings.Add(who, create);
+        return this;
+    }
+
+    internal ISpecialist Resolve(IServiceProvider services, string who) =>
+        bindings.TryGetValue(who, out var create)
+            ? create(services)
+            : services.GetRequiredKeyedService<ISpecialist>(who);
+
+    internal CasePlan Prepare(Scope turn, IServiceProvider services)
+    {
+        var copy = new CasePlan { Final = Final };
+        copy.groups.AddRange(groups);
+        foreach (var binding in bindings)
+        {
+            copy.Bind(binding.Key, binding.Value);
+        }
+
+        copy.Validate(turn, services.GetRequiredService<IServiceProviderIsKeyedService>());
+        return copy;
+    }
+
+    private void Validate(Scope turn, IServiceProviderIsKeyedService registry)
+    {
+        foreach (var who in groups.SelectMany(group => group))
+        {
+            CheckRegistration(who, registry);
+        }
+
+        if (Final is { } lead)
+        {
+            CheckRegistration(lead.Who, registry);
+            if (lead.Reviewer is { } reviewer)
+            {
+                CheckRegistration(reviewer, registry);
+                if (turn.Accumulates(lead.AnswerKey))
                 {
-                    return false;
+                    throw new InvalidOperationException($"Reviewed answer '{lead.AnswerKey.Name}' cannot accumulate.");
                 }
             }
-
-            return true;
         }
     }
 
-    internal abstract class Condition
+    private void CheckRegistration(string who, IServiceProviderIsKeyedService registry)
     {
-        internal abstract Task<bool> HoldsAsync(Scope scope);
-    }
-
-    private sealed class Condition<T>(FactKey<T> fact, Func<T, bool> matches) : Condition
-    {
-        internal override async Task<bool> HoldsAsync(Scope scope)
+        if (!bindings.ContainsKey(who) && !registry.IsKeyedService(typeof(ISpecialist), who))
         {
-            var decision = await scope.GetAsync(fact);
-            return decision is { Value: { } value } && matches(value);
+            throw new InvalidOperationException($"Specialist '{who}' is not registered.");
         }
+    }
+
+    private CasePlan Finish<T>(string who, FactKey<T> answer, string? reviewer, int attempts)
+    {
+        CheckOpen();
+        ArgumentException.ThrowIfNullOrWhiteSpace(who);
+        ArgumentNullException.ThrowIfNull(answer);
+        Final = new LeadCall<T>(who, answer, reviewer, attempts);
+        return this;
+    }
+
+    private void CheckOpen()
+    {
+        if (Final is not null)
+        {
+            throw new InvalidOperationException("The lead must be the final instruction.");
+        }
+    }
+
+    internal abstract record LeadCall(string Who, FactKey AnswerKey, string? Reviewer, int Attempts)
+    {
+        internal abstract Fact? Answer(Call call);
+    }
+
+    private sealed record LeadCall<T>(string Author, FactKey<T> Key, string? CheckBy, int Limit)
+        : LeadCall(Author, Key, CheckBy, Limit)
+    {
+        internal override Fact? Answer(Call call) =>
+            call.Written.Where(fact => fact.Name == Key.Name).ToArray() is [Fact<T> { Value: not null } answer]
+                ? answer
+                : null;
     }
 }

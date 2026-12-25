@@ -1,84 +1,88 @@
 # Running a plan file
 
-A file describes one plan and the cards on each desk. The application supplies the model clients, people, code specialists and Focus scope.
+[Runnable example](../samples/Consultant/consultant.yaml) · [Russian fixture](../tests/FlowBatyr.Tests/Dealership.ru.yaml)
+
+The plan lists the specialists to call. Facts describe the material on each desk. The host supplies the model clients, programmatic specialists and one fresh Focus scope per turn.
 
 ```yaml
 Plan:
-  - Decide: Needs
-  - At once:
-      - Decide: Inventory
-        When: { Needs: stock }
-      - Decide: Payment
-        When: { Needs: finance }
-  - Decide: Reply
-    Returns: 1
-  - Decide: Approval
-    Require: approve
+  - Together: [warehouse, finance]
+  - Lead: sales
+    Answer: Reply
+    Reviewer: manager
+    Attempts: 2
 
 Specialists:
-  planner: { How: Choose the information the buyer needs. }
   warehouse: {}
   finance: {}
   sales: { How: Answer the buyer using the available facts. }
-  manager: { How: Check the reply. Give a correction if it needs work. }
+  manager: { How: Check the draft against the inventory and terms. }
 
 Facts:
   Question:
     From: buyer
     Seen: { everyone: "Buyer asked: {value}" }
-  Needs:
-    By: planner
-    Several: yes
-    Options:
-      stock: Check availability
-      finance: Check payment terms
   Inventory:
     By: warehouse
     Seen: { sales: "In stock: {value}", manager: "Verify against {sales}" }
   Payment:
     By: finance
-    Seen: { sales: "Terms: {value}" }
+    Seen: { sales: "Terms: {value}", manager: "{sales}" }
   Reply:
     By: sales
-    Seen: { manager: "Review: {value}" }
-  Approval:
-    By: manager
-    Options: { approve: Ready to send, revise: Needs a correction }
-  Correction:
-    By: manager
-    Optional: yes
-    Seen: { sales: "Please revise: {value}" }
+    Seen: { manager: "Review: {value}", sales: "Previous draft: {value}" }
 ```
 
-Register the warehouse and finance specialists by name. Register a default chat client for the three roles with `How`. To select a named client, add `Model` beside `How`.
+Register the named warehouse and finance specialists. Register a default chat client for the two roles with `How`. To select a named client, add `Model` beside `How`.
 
 ```csharp
 var file = FlowFile.Read(text);
 await file.OpenAsync(turn);
 await turn.Desk("buyer").PutAsync(new FactKey<string>("Question"), question);
-var result = await flow.RunAsync(file.Plan, turn);
+var result = await flow.RunAsync(turn, file.Plan, ct);
 ```
-
-Open a fresh turn once. Use the same plan for later runs on that turn. A file can list floor aliases in `Floors`, for example `Floors: { dealer: Showroom }`. Pass `typeof(Showroom)` to `Read` and use `Lives: dealer` on a fact to store it there.
 
 ## Choosing work
 
-- Each step names a required fact. A model writes all facts assigned to it in one answer. On approval the manager can omit Correction or set it to null. An unknown key alongside an omitted optional fact may be a typo. Flow asks for that fact by name or an explicit null.
-- `Decide: [Inventory, Payment]` starts both specialists together. Each must be able to work without reading the other's decisions. The short form shares its conditions. Use the expanded `At once` form above for different conditions, return limits or required outcomes.
-- `When` controls whether a step runs. `Require` checks the decision when the plan has no more work. A disabled step is exempt. Waiting and exhausted returns take precedence over rejection. A current refusal appears in `StoppedAt` with state `Decided`, and the result is `Rejected`. Flow never changes a hand-written draft just to pass this check.
-- Each `When` entry tests one option. All entries must hold. A `Several` fact holds a list of codes. A test passes if the list contains the requested code. `Accumulates` keeps successive writes as separate facts.
-- Use `Fields: [Color, Finish]` for a structured result. `Options of Color: { blue: Ocean blue, red: Brick red }` limits the Color field. File decisions use strings, arrays of strings or dictionaries of string fields.
+- `Call: warehouse` invokes one specialist. `Together: [warehouse, finance]` starts independent calls and waits for both. Put roles that need each other's decisions in successive groups.
+- A final `Lead` names the author and the required answer. Remove both `Reviewer` and `Attempts` to accept the lead's answer directly. A plan can end without a lead when it needs no single answer.
+- A reviewer must see the answer through `Seen`. A model reviewer returns a typed `Review` with `approved` and `comment`. A rejection gives the lead feedback. The limit includes the first draft. Make the draft visible to its author for revision. The application releases only `result.Answer`.
+- For dynamic routing, let the host choose calls with `flow.CallAsync(turn, file.Plan, who, ct)`. A changed fact never calls another specialist on its own.
+
+## Preparing facts
+
+Choose one source per fact. `By` names a specialist, `From` names an application source and `Value` supplies a constant. `Accumulates` keeps successive writes as distinct versions. Import existing versions on their home floors before the first desk opens. The host chooses which previous messages and summaries to import.
+
+A file can list aliases in `Floors`, for example `Floors: { dealer: Showroom }`. For a constant with `Lives: dealer`, pass the corresponding floor types to `Read` and open the path from the root.
+
+```csharp
+var file = FlowFile.Read(text, typeof(Showroom), typeof(Turn));
+var turn = await file.OpenAsync(root, new Showroom("shop"), new Turn("first"));
+```
+
+## Typed decisions
+
+A model can supply several facts in one response. Mark an output `Optional: yes` to accept a missing or null value. `Several: yes` returns an array of option codes. A required array must have at least one entry.
+
+For `Fields: [Color, Finish]`, bind a C# key by name when loading the file. Match public property names exactly. Model output fields must be strings. Use `Options of Color: { blue: Ocean blue, red: Brick red }` to limit a field.
+
+```csharp
+var key = new FactKey<Paint>("PaintChoice");
+var file = FlowFile.Read(text, [key]);
+
+public sealed record Paint(string Color, string Finish);
+```
 
 ## Reading the cards
 
-Facts appear in file order. The file shows a card only where it gives words. Use `{value}` for the fact, `{Color}` for a field and `{sales}` for the words sales sees on that same fact. If sales has no card, a card quoting it is hidden too. Circular references are errors.
+Cards follow file order. Use `{value}` for a scalar, `{Color}` for a field and `{sales}` for the words sales sees on that same fact. If sales has no applicable card, a card quoting it is hidden too. Circular references are errors.
 
-An option can supply different words. For example, `stock: { When: Check availability, sales: "Confirm stock before quoting." }` overrides the general sales card when stock is chosen.
+An option can supply specific wording. For example, `stock: { When: Check availability, sales: "Confirm stock before quoting." }` describes that option and its display. `When` is an option hint. The plan has no conditional steps.
 
-Use `file.Projections.Render(who, decision.BasedOn)` for a past model decision. The recorded file text supplies the original wording. Pass the same floor types when reading the file.
+The journal records the model request, including displayed cards and their exact versions. To inspect a previous request, read the recorded messages from the application's `IAiJournal` implementation. Restrict access to source facts and internal notes.
 
 ## Fixing a file
 
-Use spaces for indentation. Quote text that contains a colon followed by a space, or use a YAML block starting with `|`. Option codes such as `no` remain text. English and Russian format words can be mixed. Names and option codes are case-sensitive.
+Use spaces for indentation. Quote text containing a colon followed by a space or use a YAML block starting with `|`. English and Russian format words can be mixed. Names and option codes are case-sensitive.
 
-Each entry in `FlowFileException.Errors` gives a line number starting at one and a message. Fix YAML syntax errors first. Once the file parses, the reader reports multiple problems together. The application checks service registrations when it runs the plan.
+Each entry in `FlowFileException.Errors` gives a one-based line number and a message. Fix syntax errors first. Once the file parses, the reader reports multiple problems together.

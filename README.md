@@ -1,112 +1,103 @@
 # FlowBatyr
 
-Djay this Flow, Batyr!
+FlowBatyr calls specialists at [FocusBatyr](https://github.com/wrzucher/FocusBatyr) desks. A specialist can write any number of facts, including none. The host or a plan chooses the next call. A changed fact updates the live desk and leaves earlier decisions intact.
 
-## Read this first
+## Run the dealership
 
-**[main-vision.md](main-vision.md)**: why this library exists and what it should become. Written by the product owner, by hand, in Russian. When the code or another document disagrees with it, ask the owner.
+Use .NET 10. The [example](samples/Consultant) defaults to a local script and one shared showroom. It needs no credentials. The first draft deliberately omits the price so you can see the review and the revised draft.
 
-## A desk for decisions
-
-A buyer asks about monthly payments. Stock and finance check together. A consultant drafts a reply. A supervisor can send it back once. If the buyer changes the question, the affected desks start again.
-
-[FocusBatyr](https://github.com/wrzucher/FocusBatyr) remembers who decided what and which inputs they saw. FlowBatyr seats a specialist when a decision is missing or outdated. Code, a model and a person can take the same seat.
-
-![The consultant desk after one return](docs/consultant.jpg)
-
-**Try the [consultant](samples/Consultant)** with .NET 10. Run `dotnet run` in `samples/Consultant`. Open the local address printed by the host. No key is needed. Ask the prepared question. Watch for the missing price. Add Friday pickup while someone is working. Change or withdraw the warehouse price below Inventory. Watch the quote and monthly estimate refresh. Select a card to inspect its inputs. Remove the price by hand to see a refusal.
-
-One local conversation is shared across tabs. Sending adds the approved text to that conversation. **New conversation** reloads [consultant.yaml](samples/Consultant/consultant.yaml). For a real model, supply `AI__Endpoint`, `AI__Model` and `AI__Key` through local configuration. The provider must support OpenAI chat and structured replies. It receives the visible cards and instructions.
-
-## Check a draft
-
-Register an `IChatClient` and use a fresh Focus scope for each case. Here the application supplies the draft.
-
-```csharp
-services.AddFocusBatyr(typeof(Draft).Assembly).AddFlowBatyr()
-    .AddAiSpecialist<Verdict>("supervisor", "Approve only if the draft gives a price.");
-
-var plan = new CasePlan()
-    .Decide<Verdict>("supervisor")
-    .Require<Verdict>(v => v.Approved);
-
-await turn.Desk("seller").PutAsync(new Draft("The wagon costs $24,000."));
-var result = await flow.RunAsync(plan, turn);
-
-[SeenBy("supervisor")]
-public sealed record Draft(string Text);
-public sealed record Verdict(bool Approved);
+```sh
+dotnet run --project samples/Consultant -- --smoke
+dotnet run --project samples/Consultant
 ```
 
-`When` selects work. `Require` checks the result. A current refusal here gives `Rejected`. A missing human decision gives `Waiting`. Use `AtOnce` for independent work and `Returns(1)` on a draft to allow one revision. A further return gives `ReturnsSpent`.
+Open the local URL printed by the second command. Ask a question, inspect the inputs of the suggested reply, edit the draft and send the approved version. Sending only updates the local buyer's conversation. A new question starts a fresh turn with up to twenty prior message versions. The showroom checks the price version once more at delivery. After a price change, edit the draft for a fresh review or ask a new question. Changing the price never schedules model calls.
 
-## The same check in a file
+### Use a real model
+
+The optional Codex adapter runs one ephemeral CLI process per request in a fresh temporary directory. Install the native Codex CLI, sign in and use a model available to that account. In PowerShell, from the repository root.
+
+```powershell
+$env:AI__Provider = 'Codex'
+$env:AI__Executable = (Get-Command codex.exe -CommandType Application | Select-Object -First 1).Source
+$env:AI__Model = 'gpt-5.6-luna'
+dotnet run --project samples/Consultant -- --smoke
+```
+
+On other platforms set `AI__Executable` to a native executable or leave it unset for `codex` on PATH. The adapter forwards text and an output schema. It disables shell tools and web search and uses a read-only sandbox. Use fictional input. Each draft, review and correction can consume model quota. The smoke run reports the provider, attempts, versions and a single local delivery. Omit `--smoke` to use the browser with the same provider.
+
+For an OpenAI-compatible structured chat endpoint, leave `AI__Provider` unset and configure `AI__Endpoint`, `AI__Model` and `AI__Key` locally. Keep credentials out of YAML and source control.
+
+## One plan in C# and YAML
+
+```csharp
+var reply = new FactKey<string>("Reply");
+var plan = new CasePlan()
+    .Call("intake")
+    .Together("inventory", "credit")
+    .Lead("consultant", reply, reviewer: "supervisor", attempts: 2);
+```
 
 ```yaml
 Plan:
-  - Decide: Verdict
-    Require: approve
-Specialists:
-  supervisor: { How: Approve only if the draft gives a price. }
-Facts:
-  Draft:
-    From: seller
-    Seen: { supervisor: "{value}" }
-  Verdict:
-    By: supervisor
-    Options: { approve: Ready, revise: Missing price }
+  - Call: intake
+  - Together: [inventory, credit]
+  - Lead: consultant
+    Answer: Reply
+    Reviewer: supervisor
+    Attempts: 2
+```
+
+[Plan file guide](docs/plan-files.md) · [Complete file](samples/Consultant/consultant.yaml) · [Russian test fixture](tests/FlowBatyr.Tests/Dealership.ru.yaml)
+
+- `Call` opens one desk. The same role may be called again.
+- `Together` runs independent calls and waits for every outcome. The desks share a live turn. A group has no synchronized snapshot. Its scoped dependencies must support concurrent use. Put dependent calls in successive groups.
+- `Lead` is optional and ends a plan. Use `.Lead("consultant", reply)` to release a single answer without review. A plan with only ordinary calls can settle without an answer.
+- With a reviewer, the first draft counts toward `Attempts`. A rejection repeats only the lead and the reviewer. An absent or ambiguous review ends the plan as `Unverified`. A successful review must cite exactly one version of the answer, written by this attempt.
+
+## Prepare a turn
+
+Use one service scope per turn. Register programmatic specialists by name. For file values that live on ancestor floors, open the whole path with `await file.OpenAsync(root, company, client, turnFloor)`. A file role with `How` uses the registered `IChatClient`. A role with no instruction resolves through keyed dependency injection.
+
+```csharp
+services.AddFocusBatyr().AddFlowBatyr()
+    .AddKeyedSingleton<ISpecialist, Intake>("intake")
+    .AddKeyedSingleton<ISpecialist, Inventory>("inventory")
+    .AddKeyedSingleton<ISpecialist, Credit>("credit");
 ```
 
 ```csharp
-var file = FlowFile.Read(yaml);
+using var session = provider.CreateScope();
+var turn = session.ServiceProvider.GetRequiredService<Scope>();
+var flow = session.ServiceProvider.GetRequiredService<Flow>();
+var file = FlowFile.Read(await File.ReadAllTextAsync("consultant.yaml"));
 await file.OpenAsync(turn);
-await turn.Desk("seller").PutAsync(new FactKey<string>("Draft"), text);
-var result = await flow.RunAsync(file.Plan, turn);
-```
 
-The file supplies its own model specialists. [Plan files](docs/plan-files.md) also support named code and human seats.
-
-## Let a person decide
-
-In the typed example replace `AddAiSpecialist` with `AddPerson("supervisor")`. Show the draft and keep its ID. On submission, take it again at the reviewer's desk. Ask for another review if the ID changed.
-
-```csharp
-var desk = turn.Desk("supervisor");
-var draft = await desk.GetAsync<Draft>();
-if (draft?.Id != displayedId) return;
-await desk.PutAsync(new Verdict(approved));
-var result = await flow.RunAsync(plan, turn);
-```
-
-## Keep a desk live
-
-Let the application watch the inputs it owns. Here the buyer writes Question and the warehouse writes Price. A fresh desk receives their current values first.
-
-```csharp
-var watcher = turn.Desk("watcher", typeof(Question), typeof(Price));
-await foreach (var _ in watcher.ChangesAsync(ct))
+// Import prior versions and bind deferred sources before opening a desk.
+foreach (var message in history.TakeLast(20)) turn.Import(message);
+await turn.Desk("warehouse").PutAsync(new FactKey<string>("Price"), "$24,000");
+await turn.Desk("buyer").PutAsync(new FactKey<string>("Message"), "Is a wagon available?");
+var result = await flow.RunAsync(turn, file.Plan, ct);
+if (result.Answer is Fact<string> { Value: { } text } accepted)
 {
-    await flow.RunAsync(plan, turn, progress, ct);
+    Console.WriteLine($"{accepted.Id} {text}");
 }
 ```
 
-Watch only outside inputs and expect an extra pass if the run already handled a change. The stream reports a withdrawal only for a card it has already shown.
+A host can plan dynamically using `flow.CallAsync(turn, "inventory", ct)` or `flow.CallAsync(turn, file.Plan, "supervisor", ct)`. The second form uses the file's bindings for a single call. After a manual edit, use `call.ReviewOf(editedDraft)` to verify that exact version. Release only an admitted answer. The internal turn contains earlier drafts and feedback. Keep the buyer's delivery channel separate from that desk.
 
-Each run replaces the previous one on that scope. Compare `step.Run` with the current `FlowRun` fact ID to ignore late progress. The sample also checks `IsOutdatedAsync` when it displays a card.
+## Cards, choices and diagnostics
 
-## Inspect a model call
+`Seen` maps a role to its presentation. File templates become named Focus projections. The model receives selected presentations in file order. Facts with `Fields` need a compatible typed key supplied to `FlowFile.Read`. Scalar decisions use strings, and multiple options use string arrays. Register a C# model role with `AddAiSpecialist<T>` for a structured result. Use `[Put]` for separate typed outputs.
 
-Register an `IAiJournal` before building the service provider. Each attempt reaches `RecordAsync`, including failures. Inspect `call.Cards`, `call.Messages`, `call.Options.ResponseFormat`, `call.Answer`, `call.Problem` and `call.Decisions`. Protect this data like the conversation itself. A journal failure reaches the caller.
+For `[OneOf]`, the complete allowed list comes from the source version of a shown card. If a role may choose only three items from a larger list, supply a fact containing those three. A model may correct one invalid response. A write failure leaves earlier successful writes visible in the call.
 
-## Limits of the promise
+`FlowResult.Calls` keeps desk IDs, outcomes, taken references and written versions in plan order. Register `IProgress<Call>` for completion events. A trusted `IAiJournal` can record each outgoing request and the resulting answer, usage and writes. Restrict access to this journal. Card sources may contain more information than the presentation.
 
-- Run replacement works within one process on a shared Focus scope. The latest marker saved there wins. Specialists must await their work. Cancellation cannot recall a save already in progress. An older save can land last. If its recorded question changed, the answer is outdated. To exclude late saves, cancel and await the previous call before starting the next one.
-- Reserve the name `FlowRun` for Flow. Do not declare it on a shared floor or expose it to specialists.
-- Return counts survive a new call only when a correction cites the draft it returned. A new call can ask a waiting specialist again.
-- Work can continue while inputs keep changing. Specialists must finish and avoid triggering endless outside writes.
-- Give dependent steps different authors. Focus ignores an author's own writes.
-- Keep the verdict separate from the correction. Only the correction should send the draft back. Focus saves each fact separately.
-- Switching a step off leaves its earlier facts in place.
-- Flow sends nothing. The application must check that the current approval cites the exact draft ID in `BasedOn` and send that version.
+The application owns durable history. File text and initial values are imported inputs. Save their versions separately for audit if needed, using `turn.GetAsync(FlowFile.TextFact)` and each initial key after preparation. Focus archives new decisions when an `IFactStore` is registered. It does not persist imported values or fetch history automatically.
 
-[API](docs/api/index.md) · [Requirements](docs/requirements.md)
+## Migrating the prototype
+
+Replace fact-specific steps and conditions with explicit specialist calls. Put conditional routing in the host planner. Earlier versions, withdrawals and changes do not cause an automatic retry. Use a cancellation token or cancel the scope to stop work. A canceled or failed run releases no answer.
+
+[Generated API](docs/api/index.md) · [Tested requirements](docs/requirements.md)

@@ -6,18 +6,14 @@ namespace FlowBatyr.Files;
 /// <summary>A plan, its desk cards and the exact YAML that defines them.</summary>
 public sealed class FlowFile
 {
+    private static readonly FactKey<string> Feedback = new(nameof(Review));
+    private static readonly FactKey<Review> ReviewKey = new(nameof(Review));
     private readonly Definition[] facts;
-    private readonly Dictionary<string, Role> roles;
-    private readonly Type[] floors;
+    private readonly Role[] roles;
+    private readonly Command? lead;
 
-    /// <summary>The plan can run on any scope opened for this file.</summary>
+    /// <summary>The plan can run on any turn prepared for this file.</summary>
     public CasePlan Plan { get; } = new();
-
-    /// <summary>Shows only the cards defined by the file, in file order.</summary>
-    public Projections Projections
-    {
-        get;
-    }
 
     /// <summary>The original file text.</summary>
     public string Text
@@ -28,112 +24,145 @@ public sealed class FlowFile
     /// <summary>The version of the file used by a model decision.</summary>
     public static FactKey<string> TextFact { get; } = new("FlowFile.Text");
 
-    /// <summary>Reads a plan. Pass the floor types named in the file.</summary>
-    public static FlowFile Read(string text, params Type[] floors) => new Reader(floors).Read(text);
+    /// <summary>Reads a plan with text or option facts and the specified floor types.</summary>
+    public static FlowFile Read(string text, params Type[] floors) => new Reader(floors, []).Read(text);
 
-    internal FlowFile(
-        string text,
-        Type[] floors,
-        Dictionary<string, Role> roles,
-        Definition[] facts,
-        List<List<FileStep>> rows)
+    /// <summary>Reads a plan with typed keys for records declared using Fields.</summary>
+    public static FlowFile Read(string text, IReadOnlyList<FactKey> bindings, params Type[] floors) =>
+        new Reader(floors, bindings).Read(text);
+
+    internal FlowFile(string text, Role[] roles, Definition[] facts, IReadOnlyList<Command> commands)
     {
         Text = text;
-        this.floors = floors;
         this.roles = roles;
         this.facts = facts;
-        Projections = new Projections { FileCards = new FileCards(this) };
-        foreach (var row in rows)
+        lead = commands.SingleOrDefault(c => c.Answer is not null);
+        foreach (var role in roles.Where(r => r.How is not null))
         {
-            Plan.AtOnce(group =>
+            Plan.Bind(role.Name, services => Specialist(services, role));
+        }
+
+        foreach (var command in commands)
+        {
+            if (command.Answer is { } answer)
             {
-                foreach (var step in row)
-                {
-                    AddStep(group, step);
-                }
-            });
-        }
-    }
-
-    private void AddStep(CasePlan group, FileStep step)
-    {
-        var who = step.Fact.By!;
-        var role = roles[who];
-        group.Decide(
-            new FactKey<object>(step.Fact.Name),
-            who,
-            role.How is null ? null : services => Specialist(services, who, role));
-        foreach (var (fact, code) in step.Conditions)
-        {
-            group.When(new FactKey<object>(fact.Name), value => Matches(value, code));
-        }
-
-        if (step.Required is { } required)
-        {
-            group.Require(new FactKey<object>(step.Fact.Name), value => Matches(value, required));
-        }
-
-        group.Returns(step.Returns);
-    }
-
-    private static bool Matches(object value, string code) =>
-        value is IEnumerable<string> values ? values.Contains(code) : value is string text && text == code;
-
-    /// <summary>Declares the file's facts on a fresh scope and saves its starting values.</summary>
-    public async Task OpenAsync(Scope scope)
-    {
-        var ai = roles.Where(pair => pair.Value.How is not null).Select(pair => pair.Key).ToArray();
-        scope.Declare(TextFact.Name, seenBy: ai);
-        foreach (var fact in facts)
-        {
-            scope.Declare(fact.Name, fact.Floor, fact.Accumulates, roles.Keys.Where(fact.Visible).ToArray());
-        }
-
-        var desk = scope.Desk(TextFact.Name, TextFact);
-        await desk.PutAsync(TextFact, Text);
-        foreach (var fact in facts)
-        {
-            if (fact.Value is { } value)
+                answer.Binding.Lead(Plan, command);
+            }
+            else if (command.Roles.Length == 1)
             {
-                await desk.PutAsync(new FactKey<object>(fact.Name), value);
+                Plan.Call(command.Roles[0]);
+            }
+            else
+            {
+                Plan.Together(command.Roles);
             }
         }
     }
 
-    private ISpecialist Specialist(IServiceProvider services, string who, Role role)
+    /// <summary>Prepares imports and projections on an opened turn before its first desk.</summary>
+    public Task OpenAsync(Scope scope) => OpenAsync(scope, []);
+
+    /// <summary>Opens a path in one run and imports file values on the corresponding floors.</summary>
+    public Task<Scope> OpenAsync(Scope root, params IFloor[] path)
     {
-        var outputs = facts.Where(f => f.By == who).ToArray();
-        IAnswer answer = outputs is [{ Fields.Length: 0, Options.Count: 0, Optional: false } only]
-            ? new TextAnswer(new FactKey<string>(only.Name))
-            : new FileAnswer(outputs);
+        var homes = new List<Home>();
+        var scope = root;
+        foreach (var floor in path)
+        {
+            scope = scope.Open(floor);
+            homes.Add(new Home(floor.GetType(), scope));
+        }
+
+        Prepare(scope, homes);
+        return Task.FromResult(scope);
+    }
+
+    private sealed record Home(Type Floor, Scope Scope);
+
+    private void Prepare(Scope scope, List<Home> homes)
+    {
+        scope.Declare(TextFact.Name, seenBy: roles.Select(r => r.Name).ToArray());
+        var file = Version(TextFact.Name, Text, []);
+        scope.Import(file);
+        foreach (var role in roles)
+        {
+            scope.Project(role.Name, TextFact, TextFact, (_, _) => Task.CompletedTask);
+        }
+
+        foreach (var fact in facts)
+        {
+            var audience = roles.Select(role => role.Name).Where(fact.Visible).ToArray();
+            scope.Declare(fact.Name, fact.Floor, fact.Accumulates, audience);
+            if (fact.Initial is not null)
+            {
+                ImportInitial(scope, homes, fact, file.Ref);
+            }
+
+            foreach (var who in audience)
+            {
+                fact.Binding.Project(scope, who, fact, Text);
+            }
+        }
+
+        if (lead?.Reviewer is not null)
+        {
+            ShowFeedback(scope, lead.Roles[0]);
+        }
+    }
+
+    private static void ImportInitial(Scope scope, List<Home> homes, Definition fact, FactRef file)
+    {
+        var target = homes.SingleOrDefault(h => h.Floor == fact.Floor)?.Scope ?? scope;
+        if (target != scope)
+        {
+            target.Declare(fact.Name, fact.Floor, fact.Accumulates);
+        }
+
+        if (fact.Several)
+        {
+            target.Import(Version(fact.Name, fact.Initial!.ToArray(), [file]));
+        }
+        else
+        {
+            target.Import(Version(fact.Name, fact.Initial![0], [file]));
+        }
+    }
+
+    private static Fact<T> Version<T>(string name, T value, IReadOnlyList<FactRef> inputs) =>
+        Fact<T>.Restore(new FactRef(Guid.NewGuid(), name), value, TextFact.Name, DateTimeOffset.UtcNow, inputs);
+
+    private static void ShowFeedback(Scope scope, string who)
+    {
+        scope.Declare(ReviewKey.Name, seenBy: [who]);
+        scope.Project(who, Feedback, TextFact, async (_, view) =>
+        {
+            if (await view.ReadAsync(ReviewKey) is { Value: { Approved: false } review })
+            {
+                view.Show(string.IsNullOrWhiteSpace(review.Comment) ? "Revise the previous reply." : review.Comment);
+            }
+        });
+    }
+
+    private ISpecialist Specialist(IServiceProvider services, Role role)
+    {
+        var outputs = facts.Where(f => f.By == role.Name).ToArray();
+        var cards = facts.Where(f => f.Visible(role.Name)).Select(f => f.CardKey).ToList();
+        if (lead?.Reviewer is not null && lead.Roles[0] == role.Name)
+        {
+            cards.Add(Feedback);
+        }
+
         return AiServices.Create(
             services,
-            Projections,
+            cards,
             FileAnswer.Instruction(role.How!, outputs),
             role.Model,
             null,
-            _ => answer);
-    }
-
-    private sealed class FileCards(FlowFile file) : IFileCards
-    {
-        public IEnumerable<PresentedCard> Present(string who, IEnumerable<Fact> inputs)
-        {
-            var byName = inputs.ToLookup(fact => fact.Name);
-            var original = byName[TextFact.Name].LastOrDefault()?.Value as string;
-            var pages = original is not null && original != file.Text ? Read(original, file.floors).facts : file.facts;
-
-            foreach (var page in pages)
-            {
-                foreach (var fact in byName[page.Name])
-                {
-                    if (fact.Value is { } value && page.Render(who, value) is { } words)
-                    {
-                        yield return new PresentedCard(fact, new Card(page.Name, words));
-                    }
-                }
-            }
-        }
+            inputs => lead?.Reviewer == role.Name
+                ? new StructuredAnswer<Review>(inputs, ReviewKey)
+                : new FileAnswer(outputs),
+            TextFact,
+            Text);
     }
 }
 

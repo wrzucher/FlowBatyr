@@ -1,15 +1,18 @@
 using System.Text.RegularExpressions;
+using FocusBatyr;
 
 namespace FlowBatyr.Files;
 
-internal sealed record Role(string? How, string? Model);
+internal sealed record Role(string Name, string? How, string? Model);
 
-internal sealed record Words(string Text, int Line)
+internal sealed record Words(string Who, string Text, int Line)
 {
     internal static readonly Regex Slot = new(@"\{([^{}\r\n]+)\}");
 }
 
-internal sealed record Option(string Hint, Dictionary<string, Words> Cards);
+internal sealed record Option(string Code, string Hint, IReadOnlyList<Words> Cards);
+
+internal sealed record Limit(string Field, IReadOnlyList<Option> Options);
 
 internal sealed class Definition(string name, int line)
 {
@@ -27,7 +30,7 @@ internal sealed class Definition(string name, int line)
         get; init;
     }
 
-    internal object? Value
+    internal string[]? Initial
     {
         get; init;
     }
@@ -49,25 +52,34 @@ internal sealed class Definition(string name, int line)
 
     internal string[] Fields { get; init; } = [];
 
-    internal Dictionary<string, Words> Cards { get; init; } = [];
+    internal IReadOnlyList<Words> Cards { get; init; } = [];
 
-    internal Dictionary<string, Option> Options { get; init; } = [];
+    internal IReadOnlyList<Option> Options { get; init; } = [];
 
-    internal Dictionary<string, Dictionary<string, Option>> Limits { get; } = [];
+    internal List<Limit> Limits { get; } = [];
+
+    internal Binding Binding { get; set; } = null!;
+
+    internal FactKey<string> CardKey { get; } = new(name);
+
+    internal IReadOnlyList<Option> Allowed(string field) =>
+        Limits.FirstOrDefault(limit => limit.Field == field)?.Options ?? [];
 
     internal Words? Template(string who, string? option)
     {
-        var selected = option is null ? null : Options.GetValueOrDefault(option)?.Cards;
-        return selected?.GetValueOrDefault(who) ?? selected?.GetValueOrDefault("everyone")
-            ?? Cards.GetValueOrDefault(who) ?? Cards.GetValueOrDefault("everyone");
+        var selected = Options.FirstOrDefault(o => o.Code == option);
+        return selected?.Cards.FirstOrDefault(c => c.Who == who)
+            ?? selected?.Cards.FirstOrDefault(c => c.Who == "everyone")
+            ?? Cards.FirstOrDefault(c => c.Who == who)
+            ?? Cards.FirstOrDefault(c => c.Who == "everyone");
     }
 
     internal bool Visible(string who) =>
-        Template(who, null) is not null || Options.Keys.Any(code => Template(who, code) is not null);
+        Template(who, null) is not null || Options.Any(o => Template(who, o.Code) is not null);
 
-    internal string? Render(string who, object value)
+    internal string? Render<T>(string who, T value)
     {
-        if (value is IEnumerable<string> choices)
+        if (value is string[] choices)
         {
             var cards = choices.Select(code => Render(who, code)).OfType<string>().ToArray();
             return cards.Length == 0 ? null : string.Join("\n", cards);
@@ -85,34 +97,20 @@ internal sealed class Definition(string name, int line)
             var key = match.Groups[1].Value;
             if (key == "value")
             {
-                return value.ToString()!;
+                return value as string ?? "";
             }
 
             if (Fields.Contains(key))
             {
-                return FieldText(value, key);
+                return typeof(T).GetProperty(key)?.GetValue(value)?.ToString() ?? "unknown";
             }
 
             var other = Render(key, value);
-            if (other is null)
-            {
-                hidden = true;
-            }
-
+            hidden |= other is null;
             return other ?? "";
         });
         return hidden ? null : text;
     }
-
-    private static string FieldText(object value, string key)
-    {
-        var field = value is System.Collections.IDictionary fields
-            ? fields[key]
-            : value.GetType().GetProperty(key)?.GetValue(value);
-        return field?.ToString() ?? "unknown";
-    }
 }
 
-internal sealed record FileCondition(Definition Fact, string Code);
-
-internal sealed record FileStep(Definition Fact, List<FileCondition> Conditions, int Returns, string? Required);
+internal sealed record Command(string[] Roles, int Line, Definition? Answer = null, string? Reviewer = null, int Attempts = 1);

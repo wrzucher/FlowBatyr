@@ -21,17 +21,17 @@ public sealed class PutAttribute : Attribute
             ?? throw new ArgumentException($"No static field '{owner.Name}.{field}'.");
     }
 
-    internal string Name(PropertyInfo property)
+    internal FactKey Target(PropertyInfo property)
     {
         var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
         if (field is null)
         {
-            return type.Name;
+            return type;
         }
 
-        if (field.GetValue(null) is FactKey key && key.Type == type)
+        if (field.GetValue(null) is FactKey key && (key.Type == type || key.Type == property.PropertyType))
         {
-            return key.Name;
+            return key;
         }
 
         throw new InvalidOperationException($"{field.Name} must be a FactKey for {type.Name}.");

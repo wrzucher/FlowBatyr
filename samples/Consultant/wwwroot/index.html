@@ -96,13 +96,13 @@ dialog p{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;white
     <textarea id="message" rows="3" required>I need a family car under 25 thousand, can I pay monthly?</textarea>
     <div class="actions"><button type="button" id="friday">+ Friday pickup</button><button class="primary" id="ask">Ask</button></div>
   </form>
-  <p class="hint">Try a second message while the desk is busy. Watch the older cards fade.</p>
+  <p class="hint">Try a second message while the desk is busy. Each question starts a fresh turn.</p>
 </aside>
 </main>
 <dialog><div class="row"><h2 id="title"></h2><button id="close">Close</button></div><div id="history"></div></dialog>
 <script>
 const $ = id => document.getElementById(id);
-const names = {Needs:'Planner’s choice', Stock:'Inventory', Finance:'Finance', Reply:'Suggested reply',
+const names = {Needs:'Buyer request', Stock:'Inventory', Finance:'Finance', Reply:'Suggested reply',
                Approval:'Supervisor review', Correction:'Return note'};
 let view, editing, pending = false, epoch = 0;
 const fact = name => view?.cards.find(c => c.name === name);
@@ -132,8 +132,8 @@ function inspect(card) {
   $('history').replaceChildren();
   for (const c of [card, ...card.basis]) {
     const p = document.createElement('p'), label = document.createElement('small');
-    label.textContent = (c === card ? 'Recorded by ' : 'Used ' + c.name + ' by ') + c.author + ' · ' + short(c);
-    p.append(label, '\n' + (words(c.value) ?? 'Plan file'));
+    label.textContent = (c === card ? 'Recorded by ' : 'Used ' + c.name + ' by ') + (c.author || 'application') + ' · ' + short(c);
+    p.append(label, '\n' + (words(c.value) ?? 'No value'));
     $('history').append(p);
   }
   document.querySelector('dialog').showModal();
@@ -141,17 +141,15 @@ function inspect(card) {
 $('close').onclick = () => document.querySelector('dialog').close();
 
 function paint(name) {
-  const el = $(name), c = fact(name), s = view.steps.find(x => x.run === view.run && x.fact === name);
-  const busy = s?.state === 'Seated', changed = c && el.dataset.version !== c.id;
+  const el = $(name), c = fact(name);
+  const changed = c && el.dataset.version !== c.id;
   const status = el.querySelector('.row span');
-  const past = c?.outdated && name === 'Correction';
-  const needed = fact('Needs')?.value;
-  const skipped = needed && ['Stock','Finance'].includes(name) && !needed.includes(name.toLowerCase());
-  status.textContent = busy ? s.who + ' working' : past ? 'Earlier review' : skipped ? 'Not selected' :
-    c?.outdated ? 'Outdated' : c?.value === 'revise' ? 'Refused' : c ? 'Recorded' : '';
-  status.className = busy ? 'busy' : c?.value === 'revise' && !c.outdated ? 'badge warn' : '';
+  const busy = view.state === 'Working' && !c;
+  status.textContent = c?.value === 'revise' ? 'Revision' :
+    name === 'Reply' && view.approved === c?.id && c ? 'Approved' : c ? 'Recorded' : busy ? 'Working' : '';
+  status.className = busy ? 'busy' : c?.value === 'revise' ? 'badge warn' : '';
   el.className = 'card' + (['Needs','Reply'].includes(name) ? ' wide' : '') +
-    (c?.outdated || skipped ? ' old' : '') + (c ? '' : ' empty') + (changed || el.classList.contains('changed') ? ' changed' : '');
+    (c ? '' : ' empty') + (changed || el.classList.contains('changed') ? ' changed' : '');
   if (changed) {
     el.classList.remove('changed');
     void el.offsetWidth;
@@ -161,9 +159,8 @@ function paint(name) {
   el.dataset.version = c?.id ?? '';
   el.disabled = !c;
   el.querySelector('.value').textContent = words(c?.value) ?? (busy ? 'Gathering information…' :
-    name === 'Correction' ? 'No changes requested' : skipped ? 'Not needed for this request' : 'Awaiting a decision');
-  el.querySelector('small').textContent = [c && c.author + ' · ' + short(c),
-    s?.because.length && 'Changed inputs — ' + s.because.join(', '), s?.returns && 'Return ' + s.returns].filter(Boolean).join('  /  ');
+    name === 'Correction' ? 'No changes requested' : 'Awaiting a decision');
+  el.querySelector('small').textContent = c ? c.author + ' · ' + short(c) + ' · ' + c.basis.length + ' inputs' : '';
 }
 
 function render(next) {
@@ -175,10 +172,10 @@ function render(next) {
     document.querySelector('dialog').close();
     $('message').value = view.chat.length ? '' : starter;
   }
-  $('mode').textContent = view.scripted ? 'Scripted model' : 'Connected model';
+  $('mode').textContent = view.provider;
   $('state').textContent = view.state;
   $('state').className = 'badge' + (['Ready','Working','Settled'].includes(view.state) ? '' : ' warn');
-  $('notice').textContent = view.state === 'Working' && view.interruption || '';
+  $('notice').textContent = view.notice || '';
   Object.keys(names).forEach(paint);
   if (chatChanged) {
     $('chat').replaceChildren();
@@ -201,7 +198,7 @@ function controls() {
   const approved = ready && view.approved === reply.id;
   const price = fact('Price');
   $('price').textContent = price && !price.value ? 'Restore price' : 'Change price';
-  $('price').disabled = !price || !fact('Stock') || pending;
+  $('price').disabled = !price || pending;
   $('withdraw').disabled = $('price').disabled || !price?.value;
   $('editor').hidden = !editing;
   $('edit').disabled = !ready || !!editing;
@@ -211,7 +208,7 @@ function controls() {
   $('reason').textContent = sent ? 'Sent to buyer' : editing && editing !== reply?.id ? 'Draft changed. Copy your edits, then discard.' :
     editing ? 'Unsaved edit' : approved ? 'Approved · ' + short(reply) :
     view?.state === 'Rejected' ? 'Refused · edit before sending' :
-    view?.state === 'ReturnsSpent' ? 'No returns left · edit before sending' : 'Approval required';
+    view?.state === 'Unverified' ? 'Review missing or mismatched' : 'Approval required';
 }
 
 async function command(action, text, version) {
@@ -226,7 +223,7 @@ async function command(action, text, version) {
       body:JSON.stringify({session,action,text,version})});
     if (!response.ok) throw Error(response.status === 400 ? await response.text() : 'Desk changed. Check the current version.');
     if (action === 'ask' && $('message').value.trim() === text) $('message').value = '';
-    if (action === 'edit') editing = null;
+    if (action === 'edit' || action === 'ask') editing = null;
     await refresh();
   } catch (e) { $('error').textContent = e.message; }
   finally { pending = false; controls(); }

@@ -1,47 +1,70 @@
+using FocusBatyr;
+
 namespace FlowBatyr;
 
-/// <summary>The reason a run ended.</summary>
-public enum FlowState
+/// <summary>The outcome of a single specialist invocation.</summary>
+public enum CallState
 {
-    /// <summary>All applicable decisions are current.</summary>
-    Settled,
-    /// <summary>A decision is due later.</summary>
-    Waiting,
-    /// <summary>A revision would exceed its allowance.</summary>
-    ReturnsSpent,
-    /// <summary>All work is done but a required decision failed its check.</summary>
-    Rejected
+    /// <summary>The specialist returned normally.</summary>
+    Completed,
+
+    /// <summary>Resolution or execution failed.</summary>
+    Failed,
+
+    /// <summary>The desk, its scope or the caller canceled this invocation.</summary>
+    Canceled
 }
 
-/// <summary>The stage of a specialist's seat.</summary>
-public enum FlowStepState
+/// <summary>An invocation with its exact observations, committed versions and optional exception.</summary>
+public sealed record Call(
+    Guid Desk,
+    string Who,
+    CallState State,
+    IReadOnlyList<FactRef> Taken,
+    IReadOnlyList<Fact> Written,
+    Exception? Error = null)
 {
-    /// <summary>The specialist is about to start.</summary>
-    Seated,
-    /// <summary>A decision was recorded.</summary>
-    Decided,
-    /// <summary>The specialist left the decision open.</summary>
-    Waiting,
-    /// <summary>The desk was canceled.</summary>
-    Interrupted,
-    /// <summary>The specialist failed.</summary>
-    Failed
-}
-
-/// <summary>A seat and the changed inputs that prompted it.</summary>
-public sealed record FlowStep(string Fact, string Who, FlowStepState State, int Returns, IReadOnlyList<string> Because)
-{
-    /// <summary>The version ID of the FlowRun that reported this step.</summary>
-    public Guid Run
+    /// <summary>Returns the single review of this exact draft from a successful call, or null.</summary>
+    public Review? ReviewOf(Fact draft)
     {
-        get; init;
+        if (State != CallState.Completed || Written.OfType<Fact<Review>>().ToArray() is not [var verdict])
+        {
+            return null;
+        }
+
+        var references = verdict.BasedOn.Where(input => input.Name == draft.Name);
+        return references.SequenceEqual([draft.Ref]) ? verdict.Value : null;
     }
 }
 
-/// <summary>Lists the steps that stopped the run in plan order.</summary>
-/// <remarks>Rejected and exhausted steps show Decided because their last decisions still stand.</remarks>
-public sealed record FlowResult(FlowState State, IReadOnlyList<FlowStep> StoppedAt)
+/// <summary>A decision about the draft cited by this fact's direct inputs.</summary>
+public sealed record Review(bool Approved, string? Comment = null);
+
+/// <summary>The reason the plan ended.</summary>
+public enum FlowState
 {
-    /// <summary>Whether every applicable decision is current and meets its requirements.</summary>
+    /// <summary>All calls succeeded and the lead, if present, met the answer requirements.</summary>
+    Settled,
+
+    /// <summary>A call failed.</summary>
+    Failed,
+
+    /// <summary>Execution was canceled.</summary>
+    Canceled,
+
+    /// <summary>The lead did not write exactly one usable answer.</summary>
+    NoAnswer,
+
+    /// <summary>No unambiguous review of this exact draft was written.</summary>
+    Unverified,
+
+    /// <summary>The last allowed attempt was rejected.</summary>
+    Rejected
+}
+
+/// <summary>The calls in plan order and the admitted answer, if any.</summary>
+public sealed record FlowResult(FlowState State, IReadOnlyList<Call> Calls, Fact? Answer)
+{
+    /// <summary>Whether the plan completed successfully, with or without a lead.</summary>
     public bool Settled => State == FlowState.Settled;
 }

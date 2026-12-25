@@ -6,6 +6,8 @@ Receives one record for each model attempt.
 
 ## Operations
 
+- [StartedAsync](iaijournal.reference.md#type-flowbatyr-ai-iaijournal-startedasync) — Records the request before sending it to the model.
+
 - [RecordAsync](iaijournal.reference.md#type-flowbatyr-ai-iaijournal-recordasync) — Records the call even when the desk was canceled.
 
 ## Models

@@ -6,13 +6,15 @@ A plan, its desk cards and the exact YAML that defines them.
 
 ## Operations
 
-- [Read](flowfile.reference.md#type-flowbatyr-files-flowfile-read) — Reads a plan. Pass the floor types named in the file.
+- [Read](flowfile.reference.md#type-flowbatyr-files-flowfile-read-120b34c6) — Reads a plan with text or option facts and the specified floor types.
 
-- [OpenAsync](flowfile.reference.md#type-flowbatyr-files-flowfile-openasync) — Declares the file's facts on a fresh scope and saves its starting values.
+- [Read](flowfile.reference.md#type-flowbatyr-files-flowfile-read-5c8e91e7) — Reads a plan with typed keys for records declared using Fields.
 
-- [Plan](flowfile.reference.md#type-flowbatyr-files-flowfile-plan) — The plan can run on any scope opened for this file.
+- [OpenAsync](flowfile.reference.md#type-flowbatyr-files-flowfile-openasync-f8bcce61) — Prepares imports and projections on an opened turn before its first desk.
 
-- [Projections](flowfile.reference.md#type-flowbatyr-files-flowfile-projections) — Shows only the cards defined by the file, in file order.
+- [OpenAsync](flowfile.reference.md#type-flowbatyr-files-flowfile-openasync-2a34541b) — Opens a path in one run and imports file values on the corresponding floors.
+
+- [Plan](flowfile.reference.md#type-flowbatyr-files-flowfile-plan) — The plan can run on any turn prepared for this file.
 
 - [Text](flowfile.reference.md#type-flowbatyr-files-flowfile-text) — The original file text.
 

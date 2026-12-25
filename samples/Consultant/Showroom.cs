@@ -1,102 +1,146 @@
-using System.Threading.Channels;
-using FlowBatyr;
 using FlowBatyr.Files;
 using FocusBatyr;
 
-sealed record Command(Guid Session, string Action, Guid? Version, string? Text);
+internal sealed record Command(Guid Session, string Action, Guid? Version, string? Text);
 
-abstract record DeskEvent;
+internal sealed record Message(string Role, string Text, Fact<string> Version);
 
-sealed record CardChanged(Guid Session, Fact Card) : DeskEvent;
+internal sealed record ChatLine(string Role, string Text);
 
-sealed record StepReported(Guid Session, FlowStep Step) : DeskEvent;
-
-sealed class Showroom(Scope root, Flow flow, string path, bool scripted)
+internal sealed class Showroom(IServiceScopeFactory services, string path, string provider) : IAsyncDisposable
 {
-    private readonly Channel<DeskEvent> events = Channel.CreateUnbounded<DeskEvent>(
-        new UnboundedChannelOptions { SingleReader = true });
+    private readonly SemaphoreSlim gate = new(1);
+    private readonly List<Message> history = [];
+    private Guid id = Guid.NewGuid();
+    private Conversation? current;
+    private string? price = "$24,000";
 
-    internal async Task<IResult> RequestAsync(Command? command)
+    public async Task<IResult> RequestAsync(Command? command)
     {
-        var request = new Request(command);
-        await events.Writer.WriteAsync(request);
-        return await request.Reply.Task;
-    }
-
-    // Only this reader changes screen state. Model calls continue while it handles new input.
-    internal async Task ServeAsync(Conversation desk)
-    {
-        await foreach (var update in events.Reader.ReadAllAsync())
-        {
-            switch (update)
-            {
-                case CardChanged card when card.Session == desk.Id:
-                    desk.Show(card.Card);
-                    break;
-                case StepReported report when report.Session == desk.Id:
-                    await desk.ShowAsync(report.Step);
-                    break;
-                case Request request:
-                    desk = await HandleAsync(desk, request);
-                    break;
-            }
-        }
-    }
-
-    internal void Close() => events.Writer.Complete();
-
-    internal async Task<Conversation> OpenAsync()
-    {
-        var file = FlowFile.Read(await File.ReadAllTextAsync(path));
-        var id = Guid.NewGuid();
-        var scope = root.Open(new Visit(id.ToString()));
-        await file.OpenAsync(scope);
-        await scope.Desk("warehouse").PutAsync(Warehouse.Price, Warehouse.ListPrice);
-        return new Conversation(id, scope, file.Plan, flow, events.Writer);
-    }
-
-    private async Task<Conversation> HandleAsync(Conversation desk, Request request)
-    {
+        await gate.WaitAsync();
         try
         {
-            var command = request.Command;
             if (command is null)
             {
-                request.Reply.SetResult(Results.Ok(await desk.ViewAsync(scripted)));
+                return Results.Ok(await ViewAsync());
             }
-            else if (command.Session != desk.Id)
+
+            if (command.Session != id || !await ApplyAsync(command))
             {
-                request.Reply.SetResult(Results.Conflict());
+                return Results.Conflict();
             }
-            else if (command.Action == "new")
-            {
-                var next = await OpenAsync();
-                desk.Close();
-                desk = next;
-                request.Reply.SetResult(Results.Ok());
-            }
-            else
-            {
-                var accepted = await desk.ApplyAsync(command);
-                request.Reply.SetResult(accepted ? Results.Ok() : Results.Conflict());
-            }
+
+            return Results.Ok();
         }
         catch (FlowFileException error)
         {
-            request.Reply.SetResult(Results.BadRequest(error.Message));
+            return Results.BadRequest(error.Message);
         }
-        catch (Exception error)
+        finally
         {
-            request.Reply.SetException(error);
+            gate.Release();
         }
-
-        return desk;
     }
 
-    private sealed record Visit(string Key) : IFloor;
-
-    private sealed record Request(Command? Command) : DeskEvent
+    private async Task<bool> ApplyAsync(Command command)
     {
-        internal TaskCompletionSource<IResult> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var text = command.Text?.Trim();
+        switch (command.Action)
+        {
+            case "new":
+                await CloseAsync();
+                history.Clear();
+                id = Guid.NewGuid();
+                price = "$24,000";
+                return true;
+            case "ask" when !string.IsNullOrEmpty(text):
+                await AskAsync(text);
+                return true;
+            case "price" or "withdraw" when current is not null:
+                var next = command.Action == "withdraw" ? null : price == "$24,000" ? "$22,800" : "$24,000";
+                if (!await current.ChangePriceAsync(command.Version, next))
+                {
+                    return false;
+                }
+
+                price = next;
+                return true;
+            case "edit" when current is not null && !string.IsNullOrEmpty(text):
+                return await current.EditAsync(command.Version, text);
+            case "send" when current is not null:
+                if (await current.SendAsync(command.Version) is not { } sent)
+                {
+                    return false;
+                }
+
+                history.Add(sent);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private async Task AskAsync(string text)
+    {
+        var file = FlowFile.Read(await File.ReadAllTextAsync(path));
+        await CloseAsync();
+        var conversation = new Conversation(services.CreateScope(), file);
+        try
+        {
+            var question = await conversation.StartAsync(text, price, history.TakeLast(20));
+            history.Add(new Message("Buyer", text, question));
+            current = conversation;
+        }
+        catch
+        {
+            await conversation.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task<Screen> ViewAsync()
+    {
+        var chat = history.Select(m => new ChatLine(m.Role, m.Text)).ToArray();
+        return current is null ? new Screen(id, provider, "Ready", chat, [], null, null, null)
+            : await current.ScreenAsync(id, provider, chat);
+    }
+
+    internal async Task DemonstrateAsync()
+    {
+        await AskAsync("Can I get a family wagon for less than $25,000 and pay monthly?");
+        await current!.FinishAsync();
+        var view = await ViewAsync();
+        Console.WriteLine($"{provider} · {view.State}");
+        foreach (var card in view.Cards)
+        {
+            Console.WriteLine($"{card.Name} [{card.Id}] {card.Value} ({card.Basis.Count} inputs)");
+        }
+
+        if (view.Approved is null || !await ApplyAsync(new Command(id, "send", view.Approved, null)))
+        {
+            throw new InvalidOperationException($"No approved reply. {view.Notice}");
+        }
+
+        if (history.Count != 2 || await ApplyAsync(new Command(id, "send", view.Approved, null)))
+        {
+            throw new InvalidOperationException("The reply was not delivered exactly once.");
+        }
+
+        Console.WriteLine($"Delivered once to the local buyer: {history[^1].Text}");
+    }
+
+    private async Task CloseAsync()
+    {
+        if (current is not null)
+        {
+            await current.DisposeAsync();
+            current = null;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await CloseAsync();
+        gate.Dispose();
     }
 }

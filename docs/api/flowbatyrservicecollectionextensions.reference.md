@@ -10,13 +10,13 @@
 
 [Source](../../src/FlowBatyr/FlowBatyrServiceCollectionExtensions.cs)
 
-Registers the plan runner and its specialists.
+Registers the runner for use alongside Focus.
 
 <a id="type-flowbatyr-flowbatyrservicecollectionextensions-addflowbatyr"></a>
 
 #### AddFlowBatyr
 
-Registers a runner and shared card definitions.
+Registers a runner that resolves keyed specialists in the calling service scope.
 
 [Source](../../src/FlowBatyr/FlowBatyrServiceCollectionExtensions.cs)
 
@@ -25,23 +25,5 @@ Registers a runner and shared card definitions.
 | Name | Type |
 | --- | --- |
 | services | IServiceCollection |
-| projections | Action&lt;Projections&gt;? |
-
-**Returns:** IServiceCollection
-
-<a id="type-flowbatyr-flowbatyrservicecollectionextensions-addperson"></a>
-
-#### AddPerson
-
-Reserves the decision for a person who writes at a separate desk.
-
-[Source](../../src/FlowBatyr/FlowBatyrServiceCollectionExtensions.cs)
-
-**Parameters**
-
-| Name | Type |
-| --- | --- |
-| services | IServiceCollection |
-| who | string |
 
 **Returns:** IServiceCollection

@@ -12,7 +12,7 @@
 
 Registers model specialists and media on their desks.
 
-<a id="type-flowbatyr-ai-aiservices-addaispecialist-7366c2ee"></a>
+<a id="type-flowbatyr-ai-aiservices-addaispecialist-581b2055"></a>
 
 #### AddAiSpecialist&lt;T&gt;
 
@@ -29,10 +29,11 @@ Asks for a structured decision. The type description supplies the default instru
 | instruction | string? |
 | model | string? |
 | options | ChatOptions? |
+| cards | IReadOnlyList&lt;FactKey&gt;? |
 
 **Returns:** IServiceCollection
 
-<a id="type-flowbatyr-ai-aiservices-addaispecialist-769fcdd4"></a>
+<a id="type-flowbatyr-ai-aiservices-addaispecialist-b631fc14"></a>
 
 #### AddAiSpecialist
 
@@ -50,6 +51,7 @@ Asks for a text decision under the given key.
 | instruction | string? |
 | model | string? |
 | options | ChatOptions? |
+| cards | IReadOnlyList&lt;FactKey&gt;? |
 
 **Returns:** IServiceCollection
 
@@ -57,7 +59,7 @@ Asks for a text decision under the given key.
 
 #### AddAiContent&lt;T&gt;
 
-Adds media to a visible card of type T.
+Renders a projected card of type T as model content.
 
 [Source](../../src/FlowBatyr.Ai/AiServices.cs)
 

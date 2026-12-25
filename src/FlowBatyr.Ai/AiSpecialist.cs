@@ -6,15 +6,19 @@ using Microsoft.Extensions.AI;
 
 namespace FlowBatyr.Ai;
 
-internal sealed class AiSpecialist(IChatClient client, Projections projections, Media[] media,
+internal sealed class AiSpecialist(IChatClient client, Presentation presentation,
     IAiJournal? journal, string? instruction, string? model, ChatOptions? options,
-    Func<IReadOnlyList<Fact>, IAnswer> createAnswer) : ISpecialist
+    Func<IReadOnlyList<Fact>, IAnswer> createAnswer, FactKey<string>? instructionSource, string? expectedSource) : ISpecialist
 {
     public async Task DecideAsync(Desk desk)
     {
-        var facts = await desk.GetAllAsync();
-        var (cards, messages) = Present(desk, facts);
-        var answer = createAnswer(facts);
+        if (instructionSource is not null && (await desk.GetAsync(instructionSource))?.Value != expectedSource)
+        {
+            throw new FocusException("The instruction source does not match the prepared file.");
+        }
+
+        var prompt = await presentation.OpenAsync(desk, instruction);
+        var answer = createAnswer(prompt.Cards.SelectMany(card => card.Sources).ToArray());
         var settings = options?.Clone() ?? new ChatOptions();
         // The journal must contain the whole conversation used for this seat.
         settings.Instructions = null;
@@ -25,9 +29,9 @@ internal sealed class AiSpecialist(IChatClient client, Projections projections, 
         settings.ToolMode = null;
         settings.ResponseFormat = answer.Format;
 
-        if (!await AttemptAsync(desk, cards, messages, settings, answer, 1))
+        if (!await AttemptAsync(desk, prompt.Cards, prompt.Messages, settings, answer, 1))
         {
-            await AttemptAsync(desk, cards, messages, settings, answer, 2);
+            await AttemptAsync(desk, prompt.Cards, prompt.Messages, settings, answer, 2);
         }
     }
 
@@ -40,18 +44,21 @@ internal sealed class AiSpecialist(IChatClient client, Projections projections, 
         int attempt)
     {
         desk.Token.ThrowIfCancellationRequested();
-        var decisions = new List<Fact>();
         ChatResponse? response = null;
         Exception? failure = null;
         string? problem = null;
         var sent = messages.ToArray();
+        var start = desk.Written.Count;
+        var request = await StartAsync(desk, cards, sent, settings, attempt);
+
         var timer = Stopwatch.StartNew();
         try
         {
+            desk.Token.ThrowIfCancellationRequested();
             response = await client.GetResponseAsync(sent, settings.Clone(), desk.Token);
             timer.Stop();
             desk.Token.ThrowIfCancellationRequested();
-            problem = await SaveAsync(desk, answer, response, messages, decisions, attempt);
+            problem = await SaveAsync(desk, answer, response, messages, attempt);
             return problem is null;
         }
         catch (Exception error)
@@ -61,24 +68,57 @@ internal sealed class AiSpecialist(IChatClient client, Projections projections, 
         }
         finally
         {
-            if (journal is not null)
+            if (journal is not null && request is not null)
             {
-                var call = new AiCall(
-                    desk.Who,
-                    model ?? response?.ModelId ?? settings.ModelId,
-                    cards,
-                    sent,
-                    Snapshot(settings),
-                    attempt,
-                    response?.Text,
-                    response?.Usage,
-                    timer.Elapsed,
-                    failure?.Message ?? problem,
-                    decisions);
-                await RecordAsync(journal, call, failure);
+                var result = new Outcome(response, timer.Elapsed, failure?.Message ?? problem, start);
+                await RecordAsync(journal, Finish(request, desk, result), failure);
             }
         }
     }
+
+    private async Task<AiCall?> StartAsync(
+        Desk desk,
+        IReadOnlyList<Card> cards,
+        ChatMessage[] messages,
+        ChatOptions settings,
+        int attempt)
+    {
+        if (journal is null)
+        {
+            return null;
+        }
+
+        var request = new AiCall(
+            desk.Id,
+            desk.Who,
+            model ?? settings.ModelId,
+            cards,
+            messages,
+            Snapshot(settings),
+            attempt,
+            null,
+            null,
+            default,
+            null,
+            []);
+        await journal.StartedAsync(request);
+        return request;
+    }
+
+    private sealed record Outcome(ChatResponse? Response, TimeSpan Duration, string? Problem, int Start);
+
+    private AiCall Finish(AiCall request, Desk desk, Outcome result) =>
+        request with
+        {
+            Model = model ?? result.Response?.ModelId ?? request.Model,
+            Answer = result.Response?.Text,
+            Usage = result.Response?.Usage,
+            Duration = result.Duration,
+            Problem = result.Problem,
+            Decisions = desk.Written.Skip(result.Start).ToArray(),
+            State = desk.Token.IsCancellationRequested ? CallState.Canceled
+                : result.Problem is null ? CallState.Completed : CallState.Failed
+        };
 
     private static ChatOptions Snapshot(ChatOptions settings)
     {
@@ -93,7 +133,6 @@ internal sealed class AiSpecialist(IChatClient client, Projections projections, 
         IAnswer answer,
         ChatResponse response,
         List<ChatMessage> messages,
-        List<Fact> decisions,
         int attempt)
     {
         IReadOnlyList<Decision> proposed;
@@ -116,7 +155,7 @@ internal sealed class AiSpecialist(IChatClient client, Projections projections, 
 
         foreach (var decision in proposed)
         {
-            decisions.Add(await desk.PutAsync(new FactKey<object>(decision.Name), decision.Value));
+            await decision.SaveAsync(desk);
         }
 
         return null;
@@ -132,31 +171,5 @@ internal sealed class AiSpecialist(IChatClient client, Projections projections, 
         {
             throw new AggregateException(failure, journalError);
         }
-    }
-
-    private (List<Card>, List<ChatMessage>) Present(Desk desk, IReadOnlyList<Fact> facts)
-    {
-        var cards = new List<Card>();
-        var contents = new List<AIContent>();
-        foreach (var (fact, card) in projections.Present(desk.Who, facts))
-        {
-            cards.Add(card);
-            var label = $"{card.Fact}: ";
-            contents.Add(new TextContent((card.Text.StartsWith(label, StringComparison.Ordinal)
-                ? card.Text : label + card.Text) + "\n"));
-            foreach (var source in media)
-            {
-                contents.AddRange(source.Render(fact.Value!));
-            }
-        }
-
-        var messages = new List<ChatMessage>();
-        if (instruction is not null)
-        {
-            messages.Add(new(ChatRole.System, instruction));
-        }
-
-        messages.Add(new(ChatRole.User, contents));
-        return (cards, messages);
     }
 }

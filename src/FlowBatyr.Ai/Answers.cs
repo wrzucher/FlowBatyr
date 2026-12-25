@@ -11,7 +11,15 @@ using Microsoft.Extensions.AI;
 
 namespace FlowBatyr.Ai;
 
-internal sealed record Decision(string Name, object Value);
+internal abstract class Decision
+{
+    internal abstract Task<Fact> SaveAsync(Desk desk);
+}
+
+internal sealed class Decision<T>(FactKey<T> key, T value) : Decision
+{
+    internal override async Task<Fact> SaveAsync(Desk desk) => await desk.PutAsync(key, value);
+}
 
 internal interface IAnswer
 {
@@ -25,11 +33,20 @@ internal interface IAnswer
 
 internal sealed class TextAnswer(FactKey<string> fact) : IAnswer
 {
-    public ChatResponseFormat Format => ChatResponseFormat.Text;
+    public ChatResponseFormat Format { get; } = new StructuredAnswer<Reply>([]).Format;
 
-    public IReadOnlyList<Decision> Read(string text) => string.IsNullOrWhiteSpace(text)
-        ? throw new ValidationException($"The reply for {fact.Name} cannot be empty.")
-        : [new(fact.Name, text)];
+    public IReadOnlyList<Decision> Read(string text)
+    {
+        var reply = JsonSerializer.Deserialize<Reply>(text, JsonSerializerOptions.Web);
+        if (string.IsNullOrWhiteSpace(reply?.Text))
+        {
+            throw new ValidationException($"The reply for {fact.Name} cannot be empty.");
+        }
+
+        return [new Decision<string>(fact, reply.Text)];
+    }
+
+    private sealed record Reply(string Text);
 }
 
 internal sealed class StructuredAnswer<T> : IAnswer
@@ -44,16 +61,20 @@ internal sealed class StructuredAnswer<T> : IAnswer
     };
 
     private readonly Choices choices;
-    private readonly List<(PropertyInfo Property, string Name)> parts = [];
+    private readonly FactKey<T> output;
+    private readonly List<IPart> parts = [];
 
-    internal StructuredAnswer(IReadOnlyList<Fact> facts)
+    internal StructuredAnswer(IReadOnlyList<Fact> facts, FactKey<T>? key = null)
     {
+        output = key ?? new FactKey<T>(typeof(T).Name);
         choices = new Choices(facts);
         foreach (var property in typeof(T).GetProperties(BindingFlags.Instance | BindingFlags.Public))
         {
             if (property.GetCustomAttribute<PutAttribute>() is { } put)
             {
-                parts.Add((property, put.Name(property)));
+                var target = put.Target(property);
+                var part = typeof(Part<>).MakeGenericType(typeof(T), target.Type);
+                parts.Add((IPart)Activator.CreateInstance(part, property, target.Name)!);
             }
         }
 
@@ -65,14 +86,27 @@ internal sealed class StructuredAnswer<T> : IAnswer
         Format = ChatResponseFormat.ForJsonSchema(JsonSerializer.SerializeToElement(schema), "decision");
     }
 
-    private JsonNode Describe(JsonSchemaExporterContext context, JsonNode node)
+    private static void ApplyObjectSchema(JsonNode node)
     {
-        // Ask for the exact shape but tolerate extra fields in a provider's reply.
-        if (node is JsonObject schema && schema.ContainsKey("properties"))
+        if (node is not JsonObject schema || schema["properties"] is not JsonObject fields)
         {
-            schema["additionalProperties"] = false;
+            return;
         }
 
+        // Strict providers require all fields, including nullable ones.
+        schema["additionalProperties"] = false;
+        var required = new JsonArray();
+        foreach (var field in fields)
+        {
+            required.Add(field.Key);
+        }
+
+        schema["required"] = required;
+    }
+
+    private JsonNode Describe(JsonSchemaExporterContext context, JsonNode node)
+    {
+        ApplyObjectSchema(node);
         if (context.PropertyInfo?.AttributeProvider is not PropertyInfo property)
         {
             return node;
@@ -114,21 +148,24 @@ internal sealed class StructuredAnswer<T> : IAnswer
     {
         var value = JsonSerializer.Deserialize<T>(text, Json) ?? throw new ValidationException("The answer is null.");
         choices.Check(value);
-        Validator.ValidateObject(value, new ValidationContext(value), validateAllProperties: true);
         if (parts.Count == 0)
         {
-            return [new(typeof(T).Name, value)];
+            return [new Decision<T>(output, value)];
         }
 
-        var decisions = new List<Decision>();
-        foreach (var (property, name) in parts)
-        {
-            if (property.GetValue(value) is { } part)
-            {
-                decisions.Add(new(name, part));
-            }
-        }
+        return parts.Select(part => part.Read(value)).OfType<Decision>().ToArray();
+    }
 
-        return decisions;
+    private interface IPart
+    {
+        Decision? Read(T answer);
+    }
+
+    private sealed class Part<TPart>(PropertyInfo property, string name) : IPart
+    {
+        private readonly FactKey<TPart> key = new(name);
+
+        public Decision? Read(T answer) =>
+            property.GetValue(answer) is TPart value ? new Decision<TPart>(key, value) : null;
     }
 }

@@ -1,41 +1,37 @@
 Plan:
-  - Decide: Needs
-  - At once:
-      - Decide: Stock
-        When: { Needs: stock }
-      - Decide: Finance
-        When: { Needs: finance }
-  - Decide: Reply
-    Returns: 1
-  - Decide: Approval
-    Require: approve
+  - Call: intake
+  - Together: [inventory, credit]
+  - Lead: consultant
+    Answer: Reply
+    Reviewer: supervisor
+    Attempts: 2
 
 Specialists:
-  planner:
-    How: Pick the desks for this conversation. Always check stock. Include finance for monthly payments.
+  intake: {}
   inventory: {}
   credit: {}
   consultant:
     How: |
-      Write a brief reply to the buyer. Use the latest request and only the desks selected in Needs.
-      Quote the current Price. If absent, say price pending and give no figures. Qualify monthly figures as estimates. Address any relevant correction.
+      Write a short reply to the buyer using the visible inventory and the latest buyer request.
+      Quote the exact current price. With no price, say "price pending" and give no figures.
+      Describe payments as estimates, subject to approval. Never promise delivery or credit.
+      Use the supervisor's feedback if present. Return only the requested structured reply.
   supervisor:
     How: |
-      Review the reply against the request and the selected desks. Require the current Price and honest terms.
-      If Price is absent, require price pending and no figures.
-      Never allow guaranteed credit or delivery. Give one actionable Correction on revise, null on approve.
+      Check that Reply quotes the exact available price, or says price pending if it is unknown.
+      Estimates must be qualified. Do not accept guaranteed credit or delivery.
+      Approve a correct reply with a null comment. Otherwise explain one specific fix.
 
 Facts:
-  Question:
+  Message:
     From: buyer
-    Seen: { everyone: "{value}" }
+    Accumulates: yes
+    Seen: { intake: "{value}", consultant: "{value}", supervisor: "{value}" }
   Price:
     From: warehouse
     Seen: { inventory: "{value}", credit: "{value}", consultant: "{value}", supervisor: "{value}" }
   Needs:
-    By: planner
-    Several: yes
-    Options: { stock: Available cars, finance: Monthly payments }
+    By: intake
     Seen: { inventory: "{value}", credit: "{value}", consultant: "{value}", supervisor: "{value}" }
   Stock:
     By: inventory
@@ -45,11 +41,4 @@ Facts:
     Seen: { consultant: "{value}", supervisor: "{value}" }
   Reply:
     By: consultant
-    Seen: { supervisor: "{value}" }
-  Approval:
-    By: supervisor
-    Options: { approve: Ready to send, revise: Needs work }
-  Correction:
-    By: supervisor
-    Optional: yes
-    Seen: { consultant: "{value}" }
+    Seen: { consultant: "{value}", supervisor: "{value}" }

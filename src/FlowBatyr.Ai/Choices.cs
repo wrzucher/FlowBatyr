@@ -10,7 +10,7 @@ namespace FlowBatyr.Ai;
 // Focus validates each write. A split answer needs the same checks before its first write.
 internal sealed class Choices(IReadOnlyList<Fact> facts)
 {
-    private readonly Dictionary<(Type, string?), string[]> lists = [];
+    private readonly Dictionary<Limit, string[]> lists = [];
 
     internal string[]? For(PropertyInfo property)
     {
@@ -28,27 +28,24 @@ internal sealed class Choices(IReadOnlyList<Fact> facts)
 
         var source = limit.AttributeType.GetGenericArguments()[0];
         var collection = (string?)limit.ConstructorArguments[0].Value;
-        if (lists.TryGetValue((source, collection), out var known))
+        var key = new Limit(source, collection);
+        if (lists.TryGetValue(key, out var known))
         {
             return known;
         }
 
-        return lists[(source, collection)] = ReadChoices(property, source, collection);
+        return lists[key] = ReadChoices(property, source, collection);
     }
 
     private string[] ReadChoices(PropertyInfo property, Type source, string? collection)
     {
-        var value = facts.LastOrDefault(f => f.Name == source.Name)?.Value;
-        if (!source.IsInstanceOfType(value))
-        {
-            throw new InvalidOperationException($"Missing {source.Name} for {property.Name} on the desk.");
-        }
-
+        var version = facts.LastOrDefault(f => f.Name == source.Name);
+        var reader = (IListReader)Activator.CreateInstance(typeof(ListReader<>).MakeGenericType(source))!;
         var fields = source.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => Readable(p) && p.PropertyType != typeof(string) &&
                 typeof(IEnumerable).IsAssignableFrom(p.PropertyType) && (collection is null || p.Name == collection))
             .ToArray();
-        if (fields is not [var field] || field.GetValue(value) is not IEnumerable items)
+        if (fields is not [var field] || reader.Items(version, field) is not { } items)
         {
             throw new InvalidOperationException($"{source.Name} must supply one collection for {property.Name}.");
         }
@@ -60,6 +57,19 @@ internal sealed class Choices(IReadOnlyList<Fact> facts)
         }
 
         return allowed;
+    }
+
+    private sealed record Limit(Type Source, string? Collection);
+
+    private interface IListReader
+    {
+        IEnumerable? Items(Fact? fact, PropertyInfo field);
+    }
+
+    private sealed class ListReader<T> : IListReader
+    {
+        public IEnumerable? Items(Fact? fact, PropertyInfo field) =>
+            fact is Fact<T> { Value: { } value } ? field.GetValue(value) as IEnumerable : null;
     }
 
     private static string JsonName(PropertyInfo property) =>
@@ -112,6 +122,7 @@ internal sealed class Choices(IReadOnlyList<Fact> facts)
             return;
         }
 
+        Validator.ValidateObject(value, new ValidationContext(value), validateAllProperties: true);
         foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
         {
             if (For(property) is { } allowed)

@@ -1,228 +1,194 @@
-using System.Threading.Channels;
 using FlowBatyr;
+using FlowBatyr.Files;
 using FocusBatyr;
 
-sealed class Conversation : IProgress<FlowStep>
+internal sealed record Screen(
+    Guid Session,
+    string Provider,
+    string State,
+    IReadOnlyList<ChatLine> Chat,
+    IReadOnlyList<Display> Cards,
+    Guid? Approved,
+    Guid? Sent,
+    string? Notice);
+
+internal sealed record Evidence(Guid Id, string Name, string? Author, string? Value);
+
+internal sealed record Display(Guid Id, string Name, string? Author, string? Value, IReadOnlyList<Evidence> Basis);
+
+internal sealed record Outcome(string State, Fact<string>? Answer, string? Notice = null);
+
+internal sealed class Conversation(IServiceScope services, FlowFile file) : IAsyncDisposable
 {
-    static readonly FactKey<string> Question = new("Question"), Reply = new("Reply"), Approval = new("Approval");
-    static readonly FactKey[] Inputs = [Question, Warehouse.Price, new FactKey<string[]>("Needs"),
-        new FactKey<string>("Stock"), new FactKey<string>("Finance")];
+    private readonly Scope turn = services.ServiceProvider.GetRequiredService<Scope>();
+    private readonly Flow flow = services.ServiceProvider.GetRequiredService<Flow>();
+    private Task<Outcome> work = Task.FromResult(new Outcome("Ready", null));
+    private Guid? sent;
+    private FactRef quote;
+    private string? notice;
 
-    readonly Scope scope;
-    readonly CasePlan plan;
-    readonly Flow flow;
-    readonly List<Message> chat = [];
-    readonly Dictionary<string, Fact> cards = new();
-    readonly Dictionary<string, FlowStep> steps = new();
-    readonly ChannelWriter<DeskEvent> events;
-    readonly Task watch;
-    Task<string> run = Task.FromResult("Ready");
-    Guid? sent;
-    FlowStep? interruption;
-
-    public Guid Id
+    internal async Task<Fact<string>> StartAsync(string text, string? price, IEnumerable<Message> history)
     {
-        get;
+        await file.OpenAsync(turn);
+        foreach (var message in history)
+        {
+            turn.Import(message.Version);
+        }
+
+        quote = (await turn.Desk("warehouse").PutAsync(Keys.Price, price)).Ref;
+        var desk = turn.Desk("buyer");
+        await new Buyer(text).DecideAsync(desk);
+        var question = desk.Written.OfType<Fact<string>>().Single();
+        work = RunAsync();
+        return question;
     }
 
-    public Conversation(Guid id, Scope scope, CasePlan plan, Flow flow, ChannelWriter<DeskEvent> events)
+    internal Task FinishAsync() => work;
+
+    private async Task<Outcome> RunAsync()
     {
-        Id = id;
-        this.scope = scope;
-        this.plan = plan;
-        this.flow = flow;
-        this.events = events;
-        watch = WatchAsync();
+        var result = await flow.RunAsync(turn, file.Plan, turn.Token);
+        var failed = result.Calls.FirstOrDefault(c => c.State == CallState.Failed);
+        return new Outcome(result.State.ToString(), result.Answer as Fact<string>, Failure(failed));
     }
 
-    public void Close() => scope.Cancel();
+    private static string? Failure(Call? call) => call?.Error is { } error
+        ? $"{call.Who} failed ({error.GetType().Name}). Check the model configuration."
+        : null;
 
-    async Task WatchAsync()
+    internal async Task<bool> ChangePriceAsync(Guid? version, string? next)
     {
-        var screen = scope.Desk("screen", [.. Inputs, Reply, Approval, new FactKey<string>("Correction")]);
-        await foreach (var fact in screen.ChangesAsync())
-        {
-            events.TryWrite(new CardChanged(Id, fact));
-        }
-    }
-
-    public void Report(FlowStep step) => events.TryWrite(new StepReported(Id, step));
-
-    internal void Show(Fact fact)
-    {
-        cards[fact.Name] = fact;
-        // Only outside inputs start a run. The initial price arrives before the first question.
-        if (fact.Name == Warehouse.Price.Name && cards.ContainsKey(Question.Name))
-        {
-            run = RunAfterAsync(run);
-        }
-    }
-
-    internal async Task ShowAsync(FlowStep step)
-    {
-        var current = await scope.GetAsync<FlowRun>();
-        if (current?.Id != step.Run)
-        {
-            return;
-        }
-
-        steps[step.Fact] = step;
-        if (step.State == FlowStepState.Interrupted)
-        {
-            interruption = step;
-        }
-    }
-
-    public async Task<bool> ApplyAsync(Command command)
-    {
-        if (command.Action is "price" or "withdraw")
-        {
-            return await Warehouse.ChangeAsync(scope, command);
-        }
-
-        var text = command.Text?.Trim();
-        if (command.Action == "ask" && !string.IsNullOrEmpty(text))
-        {
-            await AskAsync(text);
-            return true;
-        }
-
-        var reply = await scope.GetAsync(Reply);
-        if (!run.IsCompleted || reply is null || command.Version != reply.Id || sent == reply.Id)
+        if ((await turn.GetAsync(Keys.Price))?.Id != version || version is null)
         {
             return false;
         }
 
-        if (command.Action == "edit" && !string.IsNullOrEmpty(text))
-        {
-            await EditAsync(text);
-            return true;
-        }
-
-        if (command.Action != "send" || !await ApprovedAsync(reply))
-        {
-            return false;
-        }
-
-        chat.Add(new("Seller", reply.Value!));
-        sent = reply.Id;
+        await turn.Desk("warehouse").PutAsync(Keys.Price, next);
+        notice = "Price changed. Earlier decisions keep their original inputs. Ask again for a fresh quote.";
         return true;
     }
 
-    async Task AskAsync(string text)
+    internal async Task<bool> EditAsync(Guid? version, string text)
     {
-        chat.Add(new Message("Buyer", text));
-        interruption = null;
-        var transcript = string.Join("\n", chat.Select(message => $"{message.Role}: {message.Text}"));
-        await scope.Desk("buyer").PutAsync(Question, transcript);
-        run = RunAfterAsync(run);
-    }
-
-    async Task EditAsync(string text)
-    {
-        // Leave the correction off this desk so a refusal preserves the seller's wording.
-        var seller = scope.Desk("seller", Inputs);
-        await seller.GetAllAsync();
-        await seller.PutAsync(Reply, text);
-        steps.Remove(Reply.Name);
-        run = RunAfterAsync(run);
-    }
-
-    async Task<bool> ApprovedAsync(Fact<string> reply)
-    {
-        if (!run.IsCompletedSuccessfully || run.Result != nameof(FlowState.Settled) || sent == reply.Id)
+        if (!work.IsCompleted || version is null || sent == version)
         {
             return false;
         }
 
-        var verdict = await scope.GetAsync(Approval);
-        if (verdict is not { Value: "approve" })
+        var editor = turn.Desk("seller", Keys.Reply, Keys.Price);
+        if ((await editor.GetAsync(Keys.Reply))?.Id != version)
         {
             return false;
         }
 
-        var reviewed = verdict.BasedOn.Any(input => input.Name == Reply.Name && input.Id == reply.Id);
-        return reviewed && !await scope.IsOutdatedAsync(verdict) && !await scope.IsOutdatedAsync(reply);
+        quote = (await editor.GetAsync(Keys.Price))!.Ref;
+        notice = null;
+        var draft = await editor.PutAsync(Keys.Reply, text);
+        work = ReviewAsync(draft);
+        return true;
     }
 
-    async Task<string> RunAfterAsync(Task previous)
+    private async Task<Outcome> ReviewAsync(Fact<string> draft)
     {
-        // A previous save may already be in progress when the buyer interrupts.
-        await previous;
-        if (scope.Token.IsCancellationRequested)
+        var call = await flow.CallAsync(turn, file.Plan, "supervisor", turn.Token);
+        return call.ReviewOf(draft) switch
         {
-            return "Closed";
-        }
-
-        try
-        {
-            return (await flow.RunAsync(plan, scope, this)).State.ToString();
-        }
-        catch (OperationCanceledException) when (scope.Token.IsCancellationRequested)
-        {
-            return "Closed";
-        }
-        catch (Exception error)
-        {
-            return $"Failed ({error.GetType().Name})";
-        }
-    }
-
-    public async Task<object> ViewAsync(bool scripted)
-    {
-        var state = watch.IsFaulted ? "Desk unavailable" : run.IsCompleted ? await run : "Working";
-        var items = new List<object>();
-        foreach (var fact in cards.Values)
-        {
-            items.Add(await CardAsync(fact));
-        }
-
-        var reply = await scope.GetAsync(Reply);
-        var current = await scope.GetAsync<FlowRun>();
-        return new
-        {
-            session = Id,
-            scripted,
-            state,
-            chat = chat.ToArray(),
-            cards = items,
-            run = current?.Id,
-            interruption = interruption is { } last && last.Run == current?.Id
-                ? last.Who + " interrupted by a change" : null,
-            steps = steps.Values.Where(step => step.Run == current?.Id).Select(Activity).ToArray(),
-            sent,
-            approved = reply is not null && await ApprovedAsync(reply) ? reply.Id : (Guid?)null
+            { Approved: true } => new Outcome("Settled", draft),
+            { Approved: false } => new Outcome("Rejected", null),
+            _ => new Outcome("Unverified", null, Failure(call))
         };
     }
 
-    async Task<object> CardAsync(Fact fact) => new
+    internal async Task<Message?> SendAsync(Guid? version)
     {
-        fact.Id,
-        fact.Name,
-        fact.Value,
-        fact.Author,
-        fact.CreatedAt,
-        outdated = await scope.IsOutdatedAsync(fact),
-        basis = fact.BasedOn.Where(input => input.Id != Guid.Empty).Select(Input).ToArray()
-    };
+        if (!work.IsCompletedSuccessfully || sent is not null ||
+            work.Result.Answer is not { Value: { } text } answer || answer.Id != version)
+        {
+            return null;
+        }
 
-    static object Input(Fact fact) => new
+        // This showroom requires a fresh quote. A price change never schedules more work.
+        if ((await turn.GetAsync(Keys.Price))?.Ref != quote)
+        {
+            return null;
+        }
+
+        // Deliver only the checked draft. The buyer never sees provisional replies.
+        var seller = turn.Desk("seller", Keys.Reply);
+        if ((await seller.GetAsync(Keys.Reply))?.Ref != answer.Ref)
+        {
+            return null;
+        }
+
+        var delivery = await seller.PutAsync(Keys.Message, $"Seller: {text}");
+        sent = answer.Id;
+        var buyer = turn.Desk("buyer", Keys.Message);
+        await new Receipt(delivery.Ref).DecideAsync(buyer);
+        return new Message("Seller", text, delivery);
+    }
+
+    internal async Task<Screen> ScreenAsync(Guid id, string provider, IReadOnlyList<ChatLine> chat)
     {
-        fact.Name,
-        fact.Id,
-        fact.Author,
-        value = fact.Name == FlowBatyr.Files.FlowFile.TextFact.Name ? null : fact.Value
-    };
+        var status = work.IsCompletedSuccessfully ? work.Result :
+            new Outcome(work.IsCompleted ? "Failed" : "Working", null);
+        var cards = new List<Display>();
+        foreach (var name in new[] { "Needs", "Price", "Stock", "Finance", "Reply" })
+        {
+            if (await turn.GetAsync(new FactKey<string>(name)) is { } fact)
+            {
+                cards.Add(await DescribeAsync(fact, fact.Name, fact.Value));
+            }
+        }
 
-    static object Activity(FlowStep step) => new
+        var reply = cards.FirstOrDefault(card => card.Name == Keys.Reply.Name);
+        if (reply is not null && await turn.GetAsync<Review>() is { Value: { } review } verdict &&
+            verdict.BasedOn.Contains(new FactRef(reply.Id, reply.Name)))
+        {
+            cards.Add(await DescribeAsync(verdict, "Approval", review.Approved ? "approve" : "revise"));
+            if (review.Comment is { } note)
+            {
+                cards.Add(await DescribeAsync(verdict, "Correction", note));
+            }
+        }
+
+        var admitted = sent ?? (cards.Any(c => c.Id == quote.Id) ? status.Answer?.Id : null);
+        return new Screen(id, provider, status.State, chat, cards, admitted, sent, status.Notice ?? notice);
+    }
+
+    private async Task<Display> DescribeAsync(Fact fact, string name, string? value)
     {
-        step.Run,
-        step.Fact,
-        step.Who,
-        state = step.State.ToString(),
-        step.Because,
-        step.Returns
-    };
+        var evidence = new List<Evidence>();
+        foreach (var input in fact.BasedOn)
+        {
+            var source = await turn.FindAsync(input.Id);
+            var text = source switch
+            {
+                null => input.Id == Guid.Empty ? "Empty at the time" : "Outside this turn",
+                Fact<string> line when line.Name != FlowFile.TextFact.Name => line.Value ?? "Withdrawn",
+                Fact<Review> decision => decision.Value?.Comment ?? "Reviewed",
+                _ => "Presentation rule"
+            };
+            evidence.Add(new Evidence(input.Id, input.Name, source?.Author, text));
+        }
 
-    sealed record Message(string Role, string Text);
+        return new Display(fact.Id, name, fact.Author, value, evidence);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        turn.Cancel();
+        await ((Task)work).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        services.Dispose();
+    }
+}
+
+internal sealed class Receipt(FactRef expected) : ISpecialist
+{
+    public async Task DecideAsync(Desk desk)
+    {
+        if ((await desk.GetAsync(Keys.Message))?.Ref != expected)
+        {
+            throw new InvalidOperationException("Unexpected delivery.");
+        }
+    }
 }

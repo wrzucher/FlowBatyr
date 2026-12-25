@@ -1,5 +1,4 @@
 using ControlBatyr.Requirements;
-using FocusBatyr;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using static FlowBatyr.Tests.Dealership;
@@ -8,313 +7,153 @@ namespace FlowBatyr.Tests;
 
 public sealed class PlanRequirements
 {
-    /// <summary>P1. `Flow.RunAsync` seats the specialists of a `CasePlan` in plan order, each at a new desk opened under the specialist's name, and returns `Settled` when every step is settled and every `CasePlan.Require` holds.</summary>
+    /// <summary>P1. A plan calls each listed specialist in order, including repeats, without inferring extra calls from changed inputs.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task The_dealer_seats_each_specialist_at_a_fresh_desk_in_plan_order()
+    public async Task Only_the_explicit_calls_run()
     {
         // Arrange
-        var desks = new List<Desk>();
-        using var services = Services().With(Writer, async desk =>
-        {
-            desks.Add(desk);
-            if (desks.Count == 1)
+        using var services = Services()
+            .With(Writer, async desk =>
             {
-                await desk.PutAsync(new Escalation(false));
-            }
-            else
-            {
-                await DraftAsync(desk);
-            }
-        }).With(Reviewer, desk =>
-        {
-            desks.Add(desk);
-            return ReviewAsync(desk);
-        }).BuildServiceProvider();
-
-        // Act
-        var plan = new CasePlan().Decide<Escalation>(Writer).Decide<Answer>(Writer)
-            .Decide<Verdict>(Reviewer).Require<Verdict>(v => v.Approved);
-        var result = await services.Runner().RunAsync(plan, services.Open(), ct: TestToken);
-
-        // Assert
-        Assert.Equal(FlowState.Settled, result.State);
-        Assert.Empty(result.StoppedAt);
-        Assert.Equal([Writer, Writer, Reviewer], desks.Select(d => d.Who));
-        Assert.NotSame(desks[0], desks[1]);
-    }
-
-    /// <summary>P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task A_second_run_seats_nobody_for_a_current_offer()
-    {
-        // Arrange
-        using var services = Services().BuildServiceProvider();
-        var turn = services.Open();
-        var plan = new CasePlan().Decide<Answer>(Writer);
-        await services.Runner().RunAsync(plan, turn, ct: TestToken);
-
-        // Act
-        var reports = new Reports();
-        var result = await services.Runner().RunAsync(plan, turn, reports, ct: TestToken);
-
-        // Assert
-        Assert.True(result.Settled);
-        Assert.Empty(reports);
-    }
-
-    /// <summary>P2. `Flow.RunAsync` skips a step whose decision is recorded and not outdated, so a second run over a settled plan seats nobody.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task A_new_request_leaves_the_independent_clearance_alone()
-    {
-        // Arrange
-        using var services = Services().With("manager", desk => desk.PutAsync(new Escalation(false)))
+                var request = await desk.GetAsync<Request>();
+                await desk.PutAsync(new Answer(request?.Value?.Text ?? "Waiting"));
+            })
+            .With(Customer, desk => desk.PutAsync(new Request("Van")))
             .BuildServiceProvider();
-        var turn = services.Open();
-        var plan = new CasePlan().Decide<Escalation>("manager").Decide<Answer>(Writer);
-        var flow = services.Runner();
-        await flow.RunAsync(plan, turn, ct: TestToken);
-        var reports = new Reports();
+        var plan = new CasePlan().Call(Writer).Call(Customer).Call(Writer);
 
         // Act
-        await turn.Desk(Customer).PutAsync(new Request("Delivery"));
-        await flow.RunAsync(plan, turn, reports, TestToken);
-
-        // Assert
-        var seated = Assert.Single(reports, step => step.State == FlowStepState.Seated);
-        Assert.Equal(Writer, seated.Who);
-        Assert.Equal("Delivery", (await turn.GetAsync<Answer>())!.Value!.Text);
-    }
-
-    /// <summary>P3. `Flow.RunAsync` treats a recorded `null` as a decision.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task An_explicitly_empty_answer_is_a_decision()
-    {
-        // Arrange
-        using var services = Services().BuildServiceProvider();
-        var turn = services.Open();
-        var silence = await turn.Desk(Writer).PutAsync<Answer>(null);
-
-        // Act
-        var result = await services.Runner().RunAsync(new CasePlan().Decide<Answer>(Writer), turn, ct: TestToken);
+        var result = await services.Runner().RunAsync(services.Open(), plan, TestToken);
 
         // Assert
         Assert.True(result.Settled);
-        Assert.Equal(silence.Id, (await turn.GetAsync<Answer>())!.Id);
+        Assert.Equal([Writer, Customer, Writer], result.Calls.Select(call => call.Who));
+        var request = Assert.Single(result.Calls[1].Written);
+        Assert.Equal(request.Ref, Assert.Single(result.Calls[2].Taken));
     }
 
-    /// <summary>P3. `Flow.RunAsync` treats a recorded `null` as a decision.</summary>
+    /// <summary>P2. `CasePlan.Together` runs specialists concurrently, waits for every result and journals the group in plan order.</summary>
     [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task An_empty_verdict_releases_dispatch_even_without_a_reader()
+    [Requirement<CasePlan>(nameof(CasePlan.Together))]
+    public async Task The_lead_waits_for_both_desks()
     {
         // Arrange
-        using var services = Services().AddPerson("manager").AddPerson(Reviewer)
-            .With("dispatch", desk => desk.PutAsync(Topic, "ready")).BuildServiceProvider();
-        var plan = new CasePlan()
-            .AtOnce(row => row.Decide<Escalation>("manager").Decide<Answer>(Writer).Decide<Verdict>(Reviewer))
-            .Decide(Topic, "dispatch");
-        var turn = services.Open();
-        var flow = services.Runner();
-        var waiting = await flow.RunAsync(plan, turn, ct: TestToken);
-
-        // Act
-        await turn.Desk("manager").PutAsync(new Escalation(false));
-        var pending = await flow.RunAsync(plan, turn, ct: TestToken);
-        await turn.Desk(Reviewer).PutAsync<Verdict>(null);
-        var result = await flow.RunAsync(plan, turn, ct: TestToken);
-
-        // Assert
-        Assert.Equal(["manager", Reviewer], waiting.StoppedAt.Select(step => step.Who));
-        Assert.Equal(Reviewer, Assert.Single(pending.StoppedAt).Who);
-        Assert.True(result.Settled);
-        Assert.Equal("ready", (await turn.GetAsync(Topic))!.Value);
-    }
-
-    /// <summary>P4. `CasePlan.When` skips a step while its condition does not hold. An absent fact and a `null` value do not satisfy a condition.</summary>
-    [FactAttribute]
-    [Requirement<CasePlan>(nameof(CasePlan.When))]
-    public async Task Absent_empty_and_nonmatching_conditions_skip_the_consultant()
-    {
-        // Arrange
-        using var services = Services().BuildServiceProvider();
-        var turn = services.Open();
-        var plan = new CasePlan().Decide<Answer>(Writer).When<Escalation>(e => !e.Needed);
-        var gate = turn.Desk("reception");
-
-        // Act
-        var reports = new Reports();
-        await services.Runner().RunAsync(plan, turn, reports, ct: TestToken);
-        await gate.PutAsync<Escalation>(null);
-        await services.Runner().RunAsync(plan, turn, reports, ct: TestToken);
-        await gate.PutAsync(new Escalation(true));
-        await services.Runner().RunAsync(plan, turn, reports, ct: TestToken);
-
-        await gate.PutAsync(new Escalation(false));
-        await services.Runner().RunAsync(plan, turn, ct: TestToken);
-
-        // Assert
-        Assert.Empty(reports);
-        Assert.NotNull(await turn.GetAsync<Answer>());
-    }
-
-    /// <summary>P6. `CasePlan.When` with a `FactKey&lt;T&gt;` reads the named fact.</summary>
-    [FactAttribute]
-    [Requirement<CasePlan>(nameof(CasePlan.When))]
-    public async Task The_named_topic_selects_the_consultant()
-    {
-        // Arrange
-        using var services = Services().BuildServiceProvider();
-        var turn = services.Open();
-        await turn.Desk(Customer).PutAsync(Topic, "delivery");
-
-        // Act
-        var plan = new CasePlan().Decide<Answer>(Writer).When(Topic, value => value == "delivery");
-        await services.Runner().RunAsync(plan, turn, ct: TestToken);
-
-        // Assert
-        Assert.NotNull(await turn.GetAsync<Answer>());
-    }
-
-    /// <summary>P7. `Flow.RunAsync` settles a plan whose remaining steps are switched off by `CasePlan.When`, leaving their facts absent.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task Escalation_settles_the_plan_without_a_draft_or_verdict()
-    {
-        // Arrange
-        using var services = Services().AddPerson(Reviewer).BuildServiceProvider();
-        var turn = services.Open();
-        await turn.Desk("reception").PutAsync(new Escalation(true));
-
-        // Act
-        var plan = new CasePlan().Decide<Answer>(Writer).When<Escalation>(e => !e.Needed)
-            .Decide<Verdict>(Reviewer).When<Escalation>(e => !e.Needed);
-        var result = await services.Runner().RunAsync(plan, turn, ct: TestToken);
-
-        // Assert
-        Assert.True(result.Settled);
-        Assert.Null(await turn.GetAsync<Answer>());
-        Assert.Null(await turn.GetAsync<Verdict>());
-    }
-
-    /// <summary>P8. `Flow.RunAsync` seats the specialist supplied to `CasePlan.Decide` with the plan, and otherwise the keyed `ISpecialist` registered under the step's name.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task A_plan_supplied_writer_takes_precedence_and_the_registered_reviewer_follows()
-    {
-        // Arrange
-        using var services = Services().With(Reviewer, desk => ReviewAsync(desk)).BuildServiceProvider();
-        var turn = services.Open();
-        var plan = new CasePlan()
-            .Decide(typeof(Answer), Writer, _ => new Specialist(desk => desk.PutAsync(new Answer("Sale"))))
-            .Decide<Verdict>(Reviewer);
-
-        // Act
-        await services.Runner().RunAsync(plan, turn, ct: TestToken);
-
-        // Assert
-        Assert.Equal("Sale", (await turn.GetAsync<Answer>())!.Value!.Text);
-        Assert.True((await turn.GetAsync<Verdict>())!.Value!.Approved);
-    }
-
-    /// <summary>P9. `Flow.RunAsync` throws before seating anybody when a specialist of the plan is not registered. The message names the specialist and the fact.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task A_missing_reviewer_is_named_before_the_first_offer_is_written()
-    {
-        // Arrange
-        using var services = Services().BuildServiceProvider();
-        var turn = services.Open();
-
-        // Act
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            services.Runner().RunAsync(Review(), turn, ct: TestToken));
-
-        // Assert
-        Assert.Contains(Reviewer, error.Message);
-        Assert.Contains(nameof(Verdict), error.Message);
-        Assert.Null(await turn.GetAsync<Answer>());
-    }
-
-    /// <summary>P10. One `CasePlan` can run on many scopes at the same time.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task One_plan_serves_two_buyers_at_the_same_time()
-    {
-        // Arrange
-        var firstReady = Signal();
-        var resume = Signal();
-        using var services = Services().With(Writer, async desk =>
-        {
-            if ((await desk.GetAsync<Request>())!.Value!.Text == "Coupe")
+        var started = Signal();
+        var done = Signal();
+        using var services = Services()
+            .With("stock", async desk =>
             {
-                firstReady.SetResult();
-                await resume.Task;
-            }
-
-            await DraftAsync(desk);
-        }).BuildServiceProvider();
-        var first = services.Open();
-        var second = services.Open("second");
-        await first.Desk(Customer).PutAsync(new Request("Coupe"));
-        await second.Desk(Customer).PutAsync(new Request("Van"));
-
-        // Act
-        var plan = new CasePlan().Decide<Answer>(Writer);
-        var flow = services.Runner();
-        var pending = flow.RunAsync(plan, first, ct: TestToken);
-        await firstReady.Task.WaitAsync(TimeSpan.FromSeconds(10), TestToken);
-        await flow.RunAsync(plan, second, ct: TestToken);
-        resume.SetResult();
-        await pending;
-
-        // Assert
-        Assert.Equal("Coupe", (await first.GetAsync<Answer>())!.Value!.Text);
-        Assert.Equal("Van", (await second.GetAsync<Answer>())!.Value!.Text);
-    }
-
-    /// <summary>P11. `Flow.RunAsync` on a reopened scope continues from the recorded decisions, so a run interrupted by a failure or a restart does not repeat finished steps.</summary>
-    [FactAttribute]
-    [Requirement<Flow>(nameof(Flow.RunAsync))]
-    public async Task A_reopened_review_resumes_after_the_last_finished_decision()
-    {
-        // Arrange
-        var store = new DealershipStore();
-        Guid draft;
-        using (var morning = Services(store).With(Reviewer, _ => throw new InvalidOperationException()).BuildServiceProvider())
-        {
-            var turn = morning.Open();
-            await Assert.ThrowsAsync<InvalidOperationException>(() => morning.Runner().RunAsync(Review(), turn, ct: TestToken));
-            draft = (await turn.GetAsync<Answer>())!.Id;
-        }
+                started.SetResult();
+                await Reached(done.Task);
+                await desk.PutAsync(new Request("Van"));
+            })
+            .With("finance", async desk =>
+            {
+                await Reached(started.Task);
+                await desk.PutAsync(new Remark("Lease"));
+                done.SetResult();
+            })
+            .With(Writer, async desk =>
+            {
+                await desk.GetAsync<Request>();
+                await desk.GetAsync<Remark>();
+                await desk.PutAsync(new Answer("Lease a van"));
+            }).BuildServiceProvider();
+        var plan = new CasePlan().Together("stock", "finance").Lead(Writer, Reply);
 
         // Act
-        using var evening = Services(store).With(Reviewer, desk => ReviewAsync(desk)).BuildServiceProvider();
-        var reopened = evening.Open();
-        var result = await evening.Runner().RunAsync(Review(), reopened, ct: TestToken);
+        var result = await services.Runner().RunAsync(services.Open(), plan, TestToken);
 
         // Assert
         Assert.True(result.Settled);
-        Assert.Equal(draft, Assert.Single((await reopened.GetAsync<Verdict>())!.BasedOn).Id);
+        Assert.Equal(["stock", "finance", Writer], result.Calls.Select(call => call.Who));
+        Assert.Equal(2, result.Answer!.BasedOn.Count);
     }
 
-    /// <summary>P12. `CasePlan.Decide` rejects a second step for the same fact, so every fact has one place in the plan.</summary>
+    /// <summary>P3. Failure in a group retains completed peers and prevents the next group from starting.</summary>
     [FactAttribute]
-    [Requirement<CasePlan>(nameof(CasePlan.Decide))]
-    public void Two_specialists_cannot_own_the_same_fact()
+    [Requirement<Flow>(nameof(Flow.RunAsync))]
+    public async Task A_failed_group_keeps_peer_outputs_and_stops()
     {
         // Arrange
-        var plan = new CasePlan().Decide<Answer>(Writer);
-
-        var duplicate = new FactKey<string>(nameof(Answer));
+        using var services = Services()
+            .With("stock", desk => desk.PutAsync(new Request("Van")))
+            .With("finance", _ => throw new InvalidOperationException())
+            .With(Writer, _ => Task.CompletedTask)
+            .BuildServiceProvider();
+        var plan = new CasePlan().Together("stock", "finance").Call(Writer);
 
         // Act
-        var error = Assert.Throws<InvalidOperationException>(() => plan.Decide(duplicate, Reviewer));
+        var result = await services.Runner().RunAsync(services.Open(), plan, TestToken);
 
         // Assert
-        Assert.Contains(nameof(Answer), error.Message);
+        Assert.Equal(FlowState.Failed, result.State);
+        Assert.Equal(2, result.Calls.Count);
+        Assert.Single(result.Calls[0].Written);
+        Assert.Equal(CallState.Failed, result.Calls[1].State);
+    }
+
+    /// <summary>P4. Plans reject empty groups, blank roles, nonpositive attempt limits and work after a lead.</summary>
+    [FactAttribute]
+    [Requirement<CasePlan>(nameof(CasePlan.Lead))]
+    public void A_lead_is_final_and_requires_a_positive_limit()
+    {
+        // Arrange
+        var plan = new CasePlan();
+
+        // Act
+        var empty = Record.Exception(() => plan.Together());
+        var blank = Record.Exception(() => plan.Call(" "));
+        var limit = Record.Exception(() => plan.Lead(Writer, Reply, Reviewer, 0));
+        plan.Lead(Writer, Reply);
+
+        // Assert
+        Assert.IsType<ArgumentOutOfRangeException>(empty);
+        Assert.IsType<ArgumentException>(blank);
+        Assert.IsType<ArgumentOutOfRangeException>(limit);
+        Assert.Throws<InvalidOperationException>(() => plan.Call(Writer));
+        Assert.Throws<InvalidOperationException>(() => plan.Lead(Writer, Reply));
+    }
+
+    /// <summary>P5. Calling a named specialist with a plan invokes only that role, without executing the plan.</summary>
+    [FactAttribute]
+    [Requirement<Flow>(nameof(Flow.CallAsync))]
+    public async Task A_manual_revision_can_go_directly_to_the_reviewer()
+    {
+        // Arrange
+        using var services = Services().With(Reviewer, async desk =>
+        {
+            await desk.GetAsync(Reply);
+            await desk.PutAsync(new Review(true));
+        }).BuildServiceProvider();
+        var plan = new CasePlan().Call("stock").Lead(Writer, Reply, Reviewer, 2);
+        var turn = services.Open();
+        var edit = await turn.Desk(Writer).PutAsync(Reply, new Answer("Edited"));
+
+        // Act
+        var call = await services.Runner().CallAsync(turn, plan, Reviewer, TestToken);
+
+        // Assert
+        Assert.Equal(CallState.Completed, call.State);
+        Assert.Equal(Reviewer, call.Who);
+        Assert.Equal(edit.Ref, Assert.Single(Assert.Single(call.Written).BasedOn));
+    }
+
+    /// <summary>P9. A parallel group cannot include the same role twice and a lead cannot review its own draft. Sequential calls may repeat a role.</summary>
+    [FactAttribute]
+    [Requirement<CasePlan>(nameof(CasePlan.Together))]
+    public void A_role_cannot_fill_two_seats_at_once_or_approve_itself()
+    {
+        // Arrange
+        var plan = new CasePlan().Call(Writer).Call(Writer);
+
+        // Act
+        var duplicate = Record.Exception(() => plan.Together(Writer, Writer));
+        var selfReview = Record.Exception(() => plan.Lead(Writer, Reply, Writer, 2));
+
+        // Assert
+        Assert.IsType<ArgumentException>(duplicate);
+        Assert.IsType<ArgumentException>(selfReview);
     }
 }

@@ -12,11 +12,12 @@ internal sealed partial class Reader
         ["План"] = "Plan",
         ["Специалисты"] = "Specialists",
         ["Факты"] = "Facts",
-        ["Одновременно"] = "At once",
-        ["Нужно"] = "Require",
-        ["Решить"] = "Decide",
-        ["Если"] = "When",
-        ["Возвратов"] = "Returns",
+        ["Одновременно"] = "Together",
+        ["Позвать"] = "Call",
+        ["Ведёт"] = "Lead",
+        ["Ответ"] = "Answer",
+        ["Проверяет"] = "Reviewer",
+        ["Попыток"] = "Attempts",
         ["Как"] = "How",
         ["Модель"] = "Model",
         ["Решает"] = "By",
@@ -53,10 +54,10 @@ internal sealed partial class Reader
         return "";
     }
 
-    private string? Get(Dictionary<string, YamlNode> map, string key) =>
+    private string? Get(BlockMap map, string key) =>
         map.TryGetValue(key, out var node) ? Scalar(node) : null;
 
-    private bool Flag(Dictionary<string, YamlNode> map, string key)
+    private bool Flag(BlockMap map, string key)
     {
         if (!map.TryGetValue(key, out var node))
         {
@@ -106,9 +107,9 @@ internal sealed partial class Reader
         }
     }
 
-    private Dictionary<string, YamlNode> Block(YamlNode node, string label, params string[] words)
+    private BlockMap Block(YamlNode node, string label, params string[] words)
     {
-        var result = new Dictionary<string, YamlNode>();
+        var result = new BlockMap();
         foreach (var entry in Pairs(node, label))
         {
             var key = Word(entry.Name);
@@ -129,6 +130,24 @@ internal sealed partial class Reader
         return result;
     }
 
+    private sealed class BlockMap
+    {
+        private readonly Dictionary<string, YamlNode> values = [];
+
+        internal IEnumerable<string> Keys => values.Keys;
+
+        internal YamlNode this[string key] => values[key];
+
+        internal bool ContainsKey(string key) => values.ContainsKey(key);
+
+        internal bool TryAdd(string key, YamlNode value) => values.TryAdd(key, value);
+
+        internal YamlNode? GetValueOrDefault(string key) => values.GetValueOrDefault(key);
+
+        internal bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out YamlNode? value) =>
+            values.TryGetValue(key, out value);
+    }
+
     private void Unknown(int line, string kind, string name, IEnumerable<string> known)
     {
         var matches = known.Where(candidate => Close(name, candidate)).Distinct().Take(2).ToArray();
@@ -146,7 +165,7 @@ internal sealed partial class Reader
 
         if (left.Length > right.Length)
         {
-            (left, right) = (right, left);
+            return Close(right, left);
         }
 
         var i = 0;

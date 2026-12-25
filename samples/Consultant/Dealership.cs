@@ -2,22 +2,25 @@ using System.Text.Json;
 using FocusBatyr;
 using Microsoft.Extensions.AI;
 
-static class Warehouse
+internal static class Keys
 {
-    internal static readonly FactKey<string> Price = new("Price");
-    internal const string ListPrice = "$24,000";
+    internal static readonly FactKey<string> Message = new();
+    internal static readonly FactKey<string> Needs = new();
+    internal static readonly FactKey<string> Price = new();
+    internal static readonly FactKey<string> Reply = new();
+}
 
-    internal static async Task<bool> ChangeAsync(Scope scope, Command command)
+internal sealed class Buyer(string text) : ISpecialist
+{
+    public async Task DecideAsync(Desk desk) => await desk.PutAsync(Keys.Message, $"Buyer: {text}");
+}
+
+internal sealed class Intake : ISpecialist
+{
+    public async Task DecideAsync(Desk desk)
     {
-        var current = await scope.GetAsync(Price);
-        if (current is null || current.Id != command.Version)
-        {
-            return false;
-        }
-
-        var next = current.Value == ListPrice ? "$22,800" : ListPrice;
-        await scope.Desk("warehouse").PutAsync(Price, command.Action == "withdraw" ? null : next);
-        return true;
+        var message = await desk.GetAsync(Keys.Message);
+        await desk.PutAsync(Keys.Needs, message?.Value);
     }
 }
 
@@ -54,72 +57,59 @@ abstract class Lookup(string name) : ISpecialist
 {
     public async Task DecideAsync(Desk desk)
     {
-        var question = await desk.GetAsync(new FactKey<string>("Question"));
-        await desk.GetAsync(new FactKey<string[]>("Needs"));
-        var price = await desk.GetAsync(Warehouse.Price);
-        await Task.Delay(2200, desk.Token);
+        var question = await desk.GetAsync(Keys.Needs);
+        var price = await desk.GetAsync(Keys.Price);
+        await Task.Delay(350, desk.Token);
         await desk.PutAsync(new FactKey<string>(name), Find(question!.Value!, price?.Value));
     }
 
     protected abstract string Find(string question, string? price);
 }
 
-sealed class Script : IChatClient
+internal sealed class Script : IChatClient
 {
     public async Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-        var cards = messages.ElementAt(1).Contents.OfType<TextContent>()
-            .Select(c => c.Text.Split(": ", 2)).ToDictionary(parts => parts[0], parts => parts[1].Trim());
-        await Task.Delay(1800, cancellationToken);
+        var prompt = messages.First(m => m.Role == ChatRole.User);
+        var cards = prompt.Contents.OfType<TextContent>()
+            .Select(c => c.Text.TrimEnd())
+            .Select(s => s.Split(": ", 2)).Where(parts => parts.Length == 2)
+            .Select(parts => new Line(parts[0], parts[1].Trim())).ToArray();
+        await Task.Delay(300, cancellationToken);
 
-        var answer = Answer(cards);
+        var reply = cards.LastOrDefault(c => c.Name == "Reply");
+        var checking = options?.ResponseFormat is ChatResponseFormatJson { Schema: { } schema }
+            && schema.GetProperty("properties").TryGetProperty("approved", out _);
+        var answer = checking && reply is not null ? Check(cards, reply.Text) : Draft(cards);
         return new ChatResponse(new ChatMessage(ChatRole.Assistant, answer));
     }
 
-    static string Answer(Dictionary<string, string> cards)
+    private static string Draft(Line[] cards)
     {
-        var finance = WantsFinance(cards["Question"]);
-        if (cards.TryGetValue("Reply", out var reply))
-        {
-            return Review(reply, finance, cards.GetValueOrDefault("Price"));
-        }
-
-        if (cards.ContainsKey("Needs"))
-        {
-            return Draft(cards);
-        }
-
-        string[] desks = finance ? ["stock", "finance"] : ["stock"];
+        // Omit the price once so the supervisor can ask for a revision.
+        var revised = cards.Any(c => c.Name == "Review");
+        var stock = revised ? cards.Last(c => c.Name == "Stock").Text : "We have a family wagon in stock.";
+        var finance = cards.Last(c => c.Name == "Finance").Text;
         return JsonSerializer.Serialize(new
         {
-            Needs = desks
+            Reply = $"{stock} {finance}"
         });
     }
 
-    static bool WantsFinance(string text) =>
-        new[] { "month", "finance", "payment" }.Any(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
-
-    static string Draft(Dictionary<string, string> cards)
+    private static string Check(Line[] cards, string reply)
     {
-        // Leave out the price once so the supervisor has a reason to return the draft.
-        var stock = cards.ContainsKey("Correction") ? cards["Stock"] : "We have a family wagon in stock.";
-        return WantsFinance(cards["Question"]) ? $"{stock} {cards["Finance"]}" : stock;
-    }
-
-    static string Review(string reply, bool finance, string? price)
-    {
+        var price = cards.LastOrDefault(c => c.Name == "Price")?.Text;
         var quoted = price is null
             ? reply.Contains("price pending", StringComparison.OrdinalIgnoreCase) && !reply.Contains('$')
-            : reply.Contains(price);
-        var valid = quoted && !reply.Contains("guaranteed", StringComparison.OrdinalIgnoreCase)
-            && (!finance || reply.Contains("estimate", StringComparison.OrdinalIgnoreCase));
+            : reply.Contains(price, StringComparison.Ordinal);
+        var valid = quoted && !reply.Contains("guaranteed", StringComparison.OrdinalIgnoreCase);
         return JsonSerializer.Serialize(new
         {
-            Approval = valid ? "approve" : "revise",
-            Correction = valid ? null : "Give the current price or say price pending. Label monthly payments as estimates. Make no guarantees."
+            approved = valid,
+            comment = valid ? null : "Include the current price or say price pending. Avoid guarantees."
         });
     }
 
@@ -133,4 +123,6 @@ sealed class Script : IChatClient
     public void Dispose()
     {
     }
+
+    private sealed record Line(string Name, string Text);
 }

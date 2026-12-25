@@ -49,6 +49,14 @@ internal sealed class Journal : List<AiCall>, IAiJournal
         get; set;
     }
 
+    internal List<AiCall> Requests { get; } = [];
+
+    public Task StartedAsync(AiCall call)
+    {
+        Requests.Add(call);
+        return Task.CompletedTask;
+    }
+
     public async Task RecordAsync(AiCall call)
     {
         if (BeforeRecord is not null)

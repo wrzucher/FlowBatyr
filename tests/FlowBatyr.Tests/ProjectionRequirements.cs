@@ -1,122 +1,109 @@
 using ControlBatyr.Requirements;
+using FlowBatyr.Ai;
+using FocusBatyr;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using static FlowBatyr.Tests.AiDisplays;
 using static FlowBatyr.Tests.Dealership;
 
 namespace FlowBatyr.Tests;
 
 public sealed class ProjectionRequirements
 {
-    /// <summary>V1. `Projections.Render` gives each specialist their own words for the same fact.</summary>
+    /// <summary>V1. An AI specialist opens the selected cards in order and takes only projected rows, including each displayed entry of a series.</summary>
     [FactAttribute]
-    [Requirement<Projections>(nameof(Projections.Render))]
-    public async Task The_same_request_has_different_words_for_sales_and_review()
+    [Requirement<Flow>(nameof(Flow.CallAsync))]
+    public async Task The_selected_rows_keep_their_order()
     {
         // Arrange
-        using var services = Services(projections: p => p
-            .Show<Request>(Writer, r => $"Offer {r.Text}")
-            .Show<Request>(Reviewer, r => $"Check {r.Text}")).BuildServiceProvider();
-        var request = await services.Open().Desk(Customer).PutAsync(new Request("delivery"));
-
-        // Act
-        var cards = services.GetRequiredService<Projections>();
-        var sales = cards.Render(Writer, [request]);
-        var review = cards.Render(Reviewer, [request]);
-
-        // Assert
-        Assert.Equal("Offer delivery", Assert.Single(sales).Text);
-        Assert.Equal("Check delivery", Assert.Single(review).Text);
-    }
-
-    /// <summary>V2. `Projections.Render` leaves out a card whose projection returns `null`.</summary>
-    [FactAttribute]
-    [Requirement<Projections>(nameof(Projections.Render))]
-    public async Task A_projection_can_hide_a_card()
-    {
-        // Arrange
-        using var services = Services().BuildServiceProvider();
-        var request = await services.Open().Desk(Customer).PutAsync(new Request("internal"));
-
-        // Act
-        var cards = new Projections().Show<Request>(Writer, _ => null).Render(Writer, [request]);
-
-        // Assert
-        Assert.Empty(cards);
-    }
-
-    /// <summary>V3. `Projections.Render` shows a fact without a projection as its name and its value.</summary>
-    [FactAttribute]
-    [Requirement<Projections>(nameof(Projections.Render))]
-    public async Task An_unconfigured_card_shows_the_fact_name_and_value()
-    {
-        // Arrange
-        using var services = Services().BuildServiceProvider();
-        var topic = await services.Open().Desk(Customer).PutAsync(Topic, "delivery");
-
-        // Act
-        var card = Assert.Single(new Projections().Render(Writer, [topic]));
-
-        // Assert
-        Assert.Equal(Topic.Name, card.Fact);
-        Assert.Contains(Topic.Name, card.Text);
-        Assert.Contains("delivery", card.Text);
-    }
-
-    /// <summary>V4. `Projections.Render` keeps the order of the facts it is given and renders each item of an accumulating fact as its own card.</summary>
-    [FactAttribute]
-    [Requirement<Projections>(nameof(Projections.Render))]
-    public async Task Each_message_keeps_its_place_on_the_desk()
-    {
-        // Arrange
-        using var services = Services().BuildServiceProvider();
-        var turn = services.Open();
+        var model = new Model("""{"text":"Ready"}""");
+        using var services = Services().AddSingleton<IChatClient>(model)
+            .AddAiSpecialist(Writer, Sales.Reply, cards: [History, Inquiry]).BuildServiceProvider();
+        var turn = services.OpenForAi();
+        turn.Project(Writer, History, Rule, async (_, view) =>
+        {
+            foreach (var item in await view.ReadAllAsync(Entries))
+            {
+                view.Show(item.Value!, item.Ref);
+            }
+        });
         var buyer = turn.Desk(Customer);
-        await buyer.PutAsync(Topic, "cars");
-        await buyer.PutAsync(Messages, "Blue");
-        await buyer.PutAsync(Messages, "Sedan");
+        var first = await buyer.PutAsync(Entries, "Blue");
+        var second = await buyer.PutAsync(Entries, "Sedan");
+        await buyer.PutAsync(new Request("Price"));
 
         // Act
-        var desk = turn.Desk(Writer, Messages, Topic);
-        var cards = new Projections().Show(Messages, Writer, m => m).Show(Topic, Writer, t => t)
-            .Render(Writer, await desk.GetAllAsync());
+        var call = await services.Runner().CallAsync(turn, Writer, TestToken);
 
         // Assert
-        Assert.Equal(["Blue", "Sedan", "cars"], cards.Select(c => c.Text));
+        Assert.Equal("History: Blue\nHistory: Sedan\nInquiry: Price\n", Assert.Single(Assert.Single(model.Calls).Messages).Text);
+        Assert.Contains(first.Ref, call.Taken);
+        Assert.Contains(second.Ref, call.Taken);
     }
 
-    /// <summary>V5. `Projections.Render` over `Fact.BasedOn` shows what the author read, after the facts have changed.</summary>
+    /// <summary>V2. A selected raw fact with no projection fails the call before any request, without taking the fact.</summary>
     [FactAttribute]
-    [Requirement<Projections>(nameof(Projections.Render))]
-    public async Task Historical_cards_show_the_request_the_consultant_read()
+    [Requirement<Flow>(nameof(Flow.CallAsync))]
+    public async Task A_visible_raw_fact_is_not_a_message()
     {
         // Arrange
-        using var services = Services().BuildServiceProvider();
-        var turn = services.Open();
-        await turn.Desk(Customer).PutAsync(new Request("Van"));
-        await DraftAsync(turn.Desk(Writer));
+        var model = new Model("""{"text":"Ready"}""");
+        using var services = Services().AddSingleton<IChatClient>(model)
+            .AddAiSpecialist(Writer, Sales.Reply, cards: [Rule]).BuildServiceProvider();
+        var turn = services.OpenForAi();
 
         // Act
-        await turn.Desk(Customer).PutAsync(new Request("Coupe"));
-        var answer = await turn.GetAsync<Answer>();
-        var cards = new Projections().Show<Request>(Writer, r => r.Text).Render(Writer, answer!.BasedOn);
+        var call = await services.Runner().CallAsync(turn, Writer, TestToken);
 
         // Assert
-        Assert.Equal("Van", Assert.Single(cards).Text);
+        Assert.IsType<FocusException>(call.Error);
+        Assert.Empty(model.Calls);
+        Assert.Empty(call.Taken);
     }
 
-    /// <summary>V6. `Projections.Show` rejects a second projection of the same fact for the same specialist.</summary>
+    /// <summary>V3. The journal keeps the displayed version after another desk changes its source, and the reply cites the original version.</summary>
     [FactAttribute]
-    [Requirement<Projections>(nameof(Projections.Show))]
-    public void A_second_wording_for_one_fact_and_one_employee_is_rejected()
+    [Requirement<IAiJournal>(nameof(IAiJournal.RecordAsync))]
+    public async Task A_later_message_does_not_rewrite_the_display()
     {
         // Arrange
-        var cards = new Projections().Show(Topic, Writer, t => t);
+        var journal = new Journal();
+        var model = new Model("""{"text":"Van"}""");
+        using var services = Services().AddSingleton<IChatClient>(model).AddSingleton<IAiJournal>(journal)
+            .AddAiSpecialist(Writer, Sales.Reply, cards: [Inquiry]).BuildServiceProvider();
+        var turn = services.OpenForAi();
+        var buyer = turn.Desk(Customer);
+        var original = await buyer.PutAsync(new Request("Van"));
 
         // Act
-        var error = Assert.Throws<InvalidOperationException>(() => cards.Show(Topic, Writer, _ => "Other"));
+        var call = await services.Runner().CallAsync(turn, Writer, TestToken);
+        await buyer.PutAsync(new Request("Coupe"));
 
         // Assert
-        Assert.Contains(Writer, error.Message);
-        Assert.Contains(Topic.Name, error.Message);
+        var card = Assert.IsType<Card<string>>(Assert.Single(Assert.Single(journal).Cards));
+        Assert.Equal("Van", card.Value);
+        Assert.Same(original, Assert.Single(card.Sources));
+        Assert.Contains(original.Ref, Assert.Single(call.Written).BasedOn);
+    }
+
+    /// <summary>V4. An AI specialist opens a deferred projection before sending the prompt and leaves unrelated loaders untouched.</summary>
+    [FactAttribute]
+    [Requirement<Flow>(nameof(Flow.CallAsync))]
+    public async Task Only_the_requested_display_fetches_its_inputs()
+    {
+        // Arrange
+        var model = new Model("""{"text":"Ready"}""");
+        using var services = Services().AddSingleton<IChatClient>(model)
+            .AddAiSpecialist(Writer, Sales.Reply, cards: [Inquiry]).BuildServiceProvider();
+        var turn = services.OpenForAi();
+        turn.Import(Input, _ => Task.FromResult<Fact<Request>?>(Stored(Input, new Request("Van"))));
+        turn.Import(new FactKey<Catalog>(nameof(Catalog)), _ => throw new InvalidOperationException());
+
+        // Act
+        await services.Runner().CallAsync(turn, Writer, TestToken);
+
+        // Assert
+        Assert.Equal("Inquiry: Van\n", Assert.Single(Assert.Single(model.Calls).Messages).Text);
     }
 }

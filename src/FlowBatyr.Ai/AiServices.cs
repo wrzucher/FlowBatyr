@@ -15,13 +15,15 @@ public static class AiServices
         string who,
         string? instruction = null,
         string? model = null,
-        ChatOptions? options = null) =>
+        ChatOptions? options = null,
+        IReadOnlyList<FactKey>? cards = null) =>
         Register(
             services,
             who,
             instruction ?? typeof(T).GetCustomAttribute<DescriptionAttribute>()?.Description,
             model,
             options,
+            cards ?? [],
             facts => new StructuredAnswer<T>(facts));
 
     /// <summary>Asks for a text decision under the given key.</summary>
@@ -31,12 +33,13 @@ public static class AiServices
         FactKey<string> fact,
         string? instruction = null,
         string? model = null,
-        ChatOptions? options = null) =>
-        Register(services, who, instruction, model, options, _ => new TextAnswer(fact));
+        ChatOptions? options = null,
+        IReadOnlyList<FactKey>? cards = null) =>
+        Register(services, who, instruction, model, options, cards ?? [], _ => new TextAnswer(fact));
 
-    /// <summary>Adds media to a visible card of type T.</summary>
+    /// <summary>Renders a projected card of type T as model content.</summary>
     public static IServiceCollection AddAiContent<T>(this IServiceCollection services, Func<T, IEnumerable<AIContent>> contents) =>
-        services.AddSingleton(new Media(value => value is T typed ? contents(typed) : []));
+        services.AddSingleton<Media>(new Media<T>(contents));
 
     private static IServiceCollection Register(
         IServiceCollection services,
@@ -44,26 +47,28 @@ public static class AiServices
         string? instruction,
         string? model,
         ChatOptions? options,
+        IReadOnlyList<FactKey> cards,
         Func<IReadOnlyList<Fact>, IAnswer> answer) =>
         services.AddKeyedTransient<ISpecialist>(who, (provider, _) =>
-            Create(provider, provider.GetRequiredService<Projections>(), instruction, model, options, answer));
+            Create(provider, cards, instruction, model, options, answer));
 
     internal static ISpecialist Create(
         IServiceProvider provider,
-        Projections projections,
+        IReadOnlyList<FactKey> cards,
         string? instruction,
         string? model,
         ChatOptions? options,
-        Func<IReadOnlyList<Fact>, IAnswer> answer) =>
+        Func<IReadOnlyList<Fact>, IAnswer> answer,
+        FactKey<string>? instructionSource = null,
+        string? expectedSource = null) =>
         new AiSpecialist(
             model is null ? provider.GetRequiredService<IChatClient>() : provider.GetRequiredKeyedService<IChatClient>(model),
-            projections,
-            provider.GetServices<Media>().ToArray(),
+            new Presentation(cards, provider.GetServices<Media>().ToArray()),
             provider.GetService<IAiJournal>(),
             instruction,
             model,
             options,
-            answer);
+            answer,
+            instructionSource,
+            expectedSource);
 }
-
-internal sealed record Media(Func<object, IEnumerable<AIContent>> Render);

@@ -10,20 +10,16 @@
 
 - [PutAttribute](putattribute.md) — Records this property as a fact. A null value is skipped.
 
-- [CasePlan](caseplan.md) — An ordered set of decisions to make on a scope.
+- [CasePlan](caseplan.md) — An ordered list of specialist groups with an optional final lead.
 
 - [FlowFile](flowfile.md) — A plan, its desk cards and the exact YAML that defines them.
 
 - [FlowFileException](flowfileexception.md) — The file could not be turned into a plan.
 
-- [Flow](flow.md) — Seats specialists for missing or outdated decisions.
+- [Flow](flow.md) — Calls specialists at individual desks and executes explicit plans.
 
-- [FlowBatyrServiceCollectionExtensions](flowbatyrservicecollectionextensions.md) — Registers the plan runner and its specialists.
-
-- [Projections](projections.md) — Renders facts already selected by a Focus desk.
+- [FlowBatyrServiceCollectionExtensions](flowbatyrservicecollectionextensions.md) — Registers the runner for use alongside Focus.
 
 ## Models
 
-- [Card](shared.md#type-flowbatyr-card) — A fact rendered for one specialist.
-
-- [FlowRun](shared.md#type-flowbatyr-flowrun) — Marks the latest run on a scope. The fact version ID identifies that run.
+- [CallState](shared.md#type-flowbatyr-callstate) — The outcome of a single specialist invocation.
