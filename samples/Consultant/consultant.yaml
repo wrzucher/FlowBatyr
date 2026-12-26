@@ -1,0 +1,45 @@
+Plan:
+  - Call: intake
+  - Together: [inventory, credit]
+  - Lead: consultant
+    Answer: Reply
+    Reviewer: supervisor
+    Attempts: 2
+
+Specialists:
+  intake: {}
+  inventory: {}
+  credit: {}
+  consultant:
+    Profile: sales
+    How: |
+      Write a short reply to the buyer using the visible inventory and the latest buyer request.
+      Quote the exact current price. With no price, say "price pending" and give no figures.
+      Describe payments as estimates, subject to approval. Never promise delivery or credit.
+      Use the supervisor's feedback if present. Return only the requested structured reply.
+  supervisor:
+    How: |
+      Check that Reply quotes the exact available price, or says price pending if it is unknown.
+      Estimates must be qualified. Do not accept guaranteed credit or delivery.
+      Approve a correct reply with a null comment. Otherwise explain one specific fix.
+
+Facts:
+  Message:
+    From: buyer
+    Accumulates: true
+    Seen: { intake: "{value}", consultant: "{value}", supervisor: "{value}" }
+  Price:
+    From: warehouse
+    Seen: { inventory: "{value}", credit: "{value}", consultant: "{value}", supervisor: "{value}" }
+  Needs:
+    By: intake
+    Seen: { inventory: "{value}", credit: "{value}", consultant: "{value}", supervisor: "{value}" }
+  Stock:
+    By: inventory
+    Seen: { consultant: "{value}", supervisor: "{value}" }
+  Finance:
+    By: credit
+    Seen: { consultant: "{value}", supervisor: "{value}" }
+  Reply:
+    By: consultant
+    Seen: { consultant: "{value}", supervisor: "{value}" }
