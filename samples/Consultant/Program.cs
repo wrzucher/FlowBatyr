@@ -30,6 +30,10 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/desk", () => showroom.RequestAsync(null));
 app.MapPost("/desk", (Command command) => showroom.RequestAsync(command));
+app.MapPost("/buyer/{session:guid}", (Guid session, Question question) =>
+    new BuyerDesk(showroom, session).AskAsync(question.Text));
+app.MapGet("/buyer/{session:guid}", (Guid session, Guid? after) =>
+    new BuyerDesk(showroom, session).RepliesAsync(after));
 await app.RunAsync();
 
 static string RegisterProfiles(IServiceCollection services, IConfiguration config)

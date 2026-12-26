@@ -1,6 +1,8 @@
+using System.Threading.Channels;
 using FlowBatyr;
 using FlowBatyr.Files;
 using FocusBatyr;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 internal sealed record Command(Guid Session, string Action, Guid? Version, string? Text);
 
@@ -8,39 +10,94 @@ internal sealed record Message(string Role, string Text, Fact<string> Version);
 
 internal sealed record ChatLine(string Role, string Text);
 
-internal sealed class Showroom(IServiceScopeFactory services, string path, string provider) : IAsyncDisposable
+// Only the worker touches the state below. Everyone else sends a request and waits for its reply.
+internal sealed class Showroom : IAsyncDisposable
 {
-    private readonly SemaphoreSlim gate = new(1);
+    private readonly IServiceScopeFactory services;
+    private readonly string path;
+    private readonly string provider;
+    private readonly Channel<Request> requests =
+        Channel.CreateUnbounded<Request>(new UnboundedChannelOptions { SingleReader = true });
+
+    private readonly Task worker;
     private readonly List<Message> history = [];
     private Guid id = Guid.NewGuid();
     private Conversation? current;
     private string? price = "$24,000";
 
-    public async Task<IResult> RequestAsync(Command? command)
+    public Showroom(IServiceScopeFactory services, string path, string provider)
     {
-        await gate.WaitAsync();
+        this.services = services;
+        this.path = path;
+        this.provider = provider;
+        worker = WorkAsync();
+    }
+
+    public Task<IResult> RequestAsync(Command? command)
+    {
+        var request = new Request(command);
+        return requests.Writer.TryWrite(request)
+            ? request.Reply.Task
+            : Task.FromResult<IResult>(TypedResults.StatusCode(StatusCodes.Status503ServiceUnavailable));
+    }
+
+    private async Task WorkAsync()
+    {
+        await foreach (var request in requests.Reader.ReadAllAsync())
+        {
+            try
+            {
+                request.Reply.SetResult(await HandleAsync(request.Command));
+            }
+            catch (Exception error)
+            {
+                // The sender gets the error. The next request still has a worker.
+                request.Reply.SetException(error);
+            }
+        }
+
+        await CloseAsync();
+    }
+
+    private async Task<IResult> HandleAsync(Command? command)
+    {
         try
         {
             if (command is null)
             {
-                return Results.Ok(await ViewAsync());
+                return TypedResults.Ok(await ViewAsync());
             }
 
-            if (command.Session != id || !await ApplyAsync(command))
+            if (command.Session != id)
             {
-                return Results.Conflict();
+                return TypedResults.Conflict();
             }
 
-            return Results.Ok();
+            if (command.Action == "replies")
+            {
+                return RepliesAfter(command.Version);
+            }
+
+            return await ApplyAsync(command) ? TypedResults.Ok() : TypedResults.Conflict();
         }
         catch (Exception error) when (error is FlowFileException or FlowDefinitionException)
         {
-            return Results.BadRequest(error.Message);
+            return TypedResults.BadRequest(error.Message);
         }
-        finally
+    }
+
+    private IResult RepliesAfter(Guid? after)
+    {
+        // A reader's cursor belongs to a sent message, never to a draft or a question.
+        var last = after is null ? -1 : history.FindLastIndex(m => m.Role == "Seller" && m.Version.Id == after);
+        if (after is not null && last < 0)
         {
-            gate.Release();
+            return TypedResults.Conflict();
         }
+
+        var replies = history.Skip(last + 1).Where(m => m.Role == "Seller")
+            .Select(m => new PublishedReply(m.Version.Id, m.Text)).ToArray();
+        return TypedResults.Ok(replies);
     }
 
     private async Task<bool> ApplyAsync(Command command)
@@ -107,30 +164,6 @@ internal sealed class Showroom(IServiceScopeFactory services, string path, strin
             : await current.ScreenAsync(id, provider, chat);
     }
 
-    internal async Task DemonstrateAsync()
-    {
-        await AskAsync("Can I get a family wagon for less than $25,000 and pay monthly?");
-        await current!.FinishAsync();
-        var view = await ViewAsync();
-        Console.WriteLine($"{provider} · {view.State}");
-        foreach (var card in view.Cards)
-        {
-            Console.WriteLine($"{card.Name} [{card.Id}] {card.Value} ({card.Basis.Count} inputs)");
-        }
-
-        if (view.Approved is null || !await ApplyAsync(new Command(id, "send", view.Approved, null)))
-        {
-            throw new InvalidOperationException($"No approved reply. {view.Notice}");
-        }
-
-        if (history.Count != 2 || await ApplyAsync(new Command(id, "send", view.Approved, null)))
-        {
-            throw new InvalidOperationException("The reply was not delivered exactly once.");
-        }
-
-        Console.WriteLine($"Delivered once to the local buyer: {history[^1].Text}");
-    }
-
     private async Task CloseAsync()
     {
         if (current is not null)
@@ -140,9 +173,79 @@ internal sealed class Showroom(IServiceScopeFactory services, string path, strin
         }
     }
 
+    // The demonstration is one more client, so it polls the desk just like the browser.
+    internal async Task DemonstrateAsync()
+    {
+        var screen = await LookAsync();
+        var question = "Can I get a family wagon for less than $25,000 and pay monthly?";
+        var buyer = new BuyerDesk(this, screen.Session);
+        var asked = await buyer.AskAsync(question);
+        if (asked is not Ok)
+        {
+            throw new InvalidOperationException((asked as BadRequest<string>)?.Value ?? "The question was refused.");
+        }
+
+        screen = await WaitForReplyAsync();
+        Print(screen);
+        if (await buyer.RepliesAsync() is not Ok<PublishedReply[]> { Value.Length: 0 })
+        {
+            throw new InvalidOperationException("The buyer saw a draft before the seller sent it.");
+        }
+
+        var send = new Command(screen.Session, "send", screen.Approved, null);
+        if (screen.Approved is null || await RequestAsync(send) is not Ok)
+        {
+            throw new InvalidOperationException($"No approved reply. {screen.Notice}");
+        }
+
+        var repeated = await RequestAsync(send) is Ok;
+        screen = await LookAsync();
+        if (repeated || screen.Chat.Count != 2 ||
+            await buyer.RepliesAsync() is not Ok<PublishedReply[]> { Value: [var reply] } ||
+            reply.Text != screen.Chat[^1].Text ||
+            await buyer.RepliesAsync(reply.Id) is not Ok<PublishedReply[]> { Value.Length: 0 })
+        {
+            throw new InvalidOperationException("The reply was not delivered exactly once.");
+        }
+
+        Console.WriteLine($"Delivered once to the local buyer: {reply.Text}");
+    }
+
+    private async Task<Screen> WaitForReplyAsync()
+    {
+        var screen = await LookAsync();
+        while (screen.State == "Working")
+        {
+            await Task.Delay(100);
+            screen = await LookAsync();
+        }
+
+        return screen;
+    }
+
+    private async Task<Screen> LookAsync() =>
+        await RequestAsync(null) is Ok<Screen> { Value: { } screen }
+            ? screen
+            : throw new InvalidOperationException("The showroom is closed.");
+
+    private void Print(Screen screen)
+    {
+        Console.WriteLine($"{provider} · {screen.State}");
+        foreach (var card in screen.Cards)
+        {
+            Console.WriteLine($"{card.Name} [{card.Id}] {card.Value} ({card.Basis.Count} inputs)");
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
-        await CloseAsync();
-        gate.Dispose();
+        // Accepted requests still get their replies. Then the worker closes the conversation.
+        requests.Writer.TryComplete();
+        await worker;
+    }
+
+    private sealed record Request(Command? Command)
+    {
+        internal TaskCompletionSource<IResult> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

@@ -13,6 +13,21 @@ dotnet run --project samples/Consultant
 
 Open the local URL printed by the second command. Ask a question, inspect the inputs of the suggested reply, edit the draft and send the approved version. Sending only updates the local buyer's conversation. A new question starts a fresh turn with up to twenty prior message versions. The showroom checks the price version once more at delivery. After a price change, edit the draft for a fresh review or ask a new question. Changing the price never schedules model calls.
 
+### Connect a buyer to the sample
+
+The local demo has one shared showroom. The host gets its session ID from the staff screen at
+`GET /desk` and gives the buyer a [BuyerDesk](samples/Consultant/BuyerDesk.cs) for that session.
+The HTTP adapter has two operations.
+
+- `POST /buyer/{session}` with `{"text":"Can I collect the wagon on Friday?"}` starts a turn.
+- `GET /buyer/{session}` lists published replies as `id` and `text`. Approval alone leaves this list unchanged.
+  After the seller sends the reply, each reader can use `?after={lastReplyId}` to read only later replies.
+  An unknown cursor or a replaced session returns 409. A reader should save its cursor after successful delivery.
+
+One worker handles requests in queue order while the model runs in the background.
+Reading replies never starts a turn. The list lasts until the showroom resets or the process exits.
+This example has no authentication. Keep it local. A deployed host must authorize the two roles separately.
+
 ### Use a real model
 
 The optional Codex adapter runs one ephemeral CLI process per request in a fresh temporary directory. Install the native Codex CLI, sign in and use a model available to that account. In PowerShell, from the repository root.

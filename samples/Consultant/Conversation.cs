@@ -42,8 +42,6 @@ internal sealed class Conversation(IServiceScope services, PreparedFlow prepared
         return question;
     }
 
-    internal Task FinishAsync() => work;
-
     private async Task<Outcome> RunAsync()
     {
         var result = await flow.RunAsync(turn, prepared.Plan, turn.Token);

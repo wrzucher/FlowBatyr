@@ -219,8 +219,10 @@ async function command(action, text, version) {
   controls();
   $('error').textContent = '';
   try {
-    const response = await fetch('/desk', {method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({session,action,text,version})});
+    const asking = action === 'ask';
+    const response = await fetch(asking ? '/buyer/' + session : '/desk', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(asking ? {text} : {session,action,text,version})});
     if (!response.ok) throw Error(response.status === 400 ? await response.text() : 'Desk changed. Check the current version.');
     if (action === 'ask' && $('message').value.trim() === text) $('message').value = '';
     if (action === 'edit' || action === 'ask') editing = null;
