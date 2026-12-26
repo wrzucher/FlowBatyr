@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ControlBatyrProfile>library</ControlBatyrProfile>
+    <ControlBatyrDocumentationDirectory>../../docs/api</ControlBatyrDocumentationDirectory>
+    <IsTestingPlatformApplication>true</IsTestingPlatformApplication>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="ControlBatyr.Requirements" Version="0.1.0-preview.14" />
+    <PackageReference Include="ControlBatyr.Inspection" Version="0.1.0-preview.14" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <EmbeddedResource Include="Dealership.yaml" WithCulture="false" />
+    <ProjectReference Include="../../src/FlowBatyr.Files/FlowBatyr.Files.csproj" />
+    <ProjectReference Include="../../src/FlowBatyr.Ai/FlowBatyr.Ai.csproj" />
+    <ProjectReference Include="../../src/FlowBatyr/FlowBatyr.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Calls specialists at typed desks and runs explicit plans over a single turn.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FlowBatyr.Files" />
+    <InternalsVisibleTo Include="FlowBatyr.Ai" />
+    <PackageReference Include="FocusBatyr" Version="0.4.0-preview.1" />
+  </ItemGroup>
+</Project>

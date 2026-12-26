@@ -1,0 +1,38 @@
+Floors: { dealer: Showroom }
+Plan:
+  - Call: intake
+  - Together: [inventory, delivery]
+  - Lead: technician
+    Answer: Advice
+    Reviewer: supervisor
+    Attempts: 2
+Specialists:
+  intake: { How: Choose the season., Profile: sales }
+  inventory: {}
+  delivery: {}
+  technician: { How: Recommend tires for the trip., Profile: sales }
+  supervisor: { How: Check that the tires suit the season., Profile: sales }
+Facts:
+  Sign:
+    Value: Tires for your trip
+    Lives: dealer
+    Seen: { everyone: "{value}" }
+  Inquiry:
+    From: buyer
+    Accumulates: true
+    Seen: { intake: "{value}" }
+  Season:
+    By: intake
+    Several: true
+    Options:
+      winter: { Hint: Snow on the road, Seen: { technician: Winter tires needed } }
+      summer: { Hint: Dry roads }
+  Advice:
+    By: technician
+    Optional: false
+    Fields:
+      Tires:
+        Options:
+          winter: { Hint: For snow }
+          summer: { Hint: For dry roads }
+    Seen: { supervisor: "Check {Tires}" }

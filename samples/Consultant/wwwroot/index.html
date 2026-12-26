@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Willow Motors · Consultant desk</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#173831;--muted:#576f68;--line:#d5ded8;--green:#11664f;--paper:#fffefa}
+body{margin:0;background:#f3f5ef;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header,main{width:min(1240px,94%);margin:auto}
+header,.row,footer,.actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:18px;letter-spacing:-.5px}
+.logo{border-radius:12px;background:var(--ink);color:#daef9d;padding:3px 11px;font:italic bold 26px Georgia}
+main{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(310px,1fr);gap:32px;padding:26px 0}
+h1,h2,p{margin:0}
+h1,h2{font:normal 34px/1.25 Georgia,serif;letter-spacing:-1px}
+h2{font-size:26px}
+small,.hint,time{font-size:13px;color:var(--muted)}
+.hint{margin:5px 0 18px}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--paper);border:1px solid var(--line);border-radius:10px;font-size:14px;padding:9px 14px;font-weight:600}
+button:hover:enabled{border-color:var(--green);box-shadow:0 2px 8px #17383112}
+button:not(.card):disabled{opacity:.48;cursor:default}
+.primary{background:var(--green);color:white;border-color:var(--green)}
+.badge{font-size:12px;font-weight:650;background:#dfebdf;color:#235b49;border-radius:20px;padding:5px 11px}
+.warn{background:#ffebd7;color:#964412}
+#cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.inventory{display:flex;flex-direction:column;gap:8px;min-width:0}
+.inventory .card{flex:1}
+.prices{display:flex;flex-wrap:wrap;gap:6px}
+.prices button{font-size:13px;padding:7px 10px}
+.card{display:flex;flex-direction:column;gap:10px;min-width:0;text-align:left;padding:17px 19px;border-radius:16px;font-weight:400;transition:background .4s}
+.card:disabled{cursor:default}
+.card strong{font-size:15px;letter-spacing:-.2px}
+.card .row{width:100%;align-items:baseline}
+.card .value{font:16px/1.45 system-ui;white-space:pre-wrap;overflow-wrap:anywhere}
+.card small{margin-top:auto}
+.wide{grid-column:1/-1}
+#Reply .value{font:21px/1.45 Georgia,serif}
+#Reply{border-left:4px solid #318367}
+#Needs:not(.empty) .value{font-weight:600;color:var(--green);text-transform:capitalize}
+.card.empty .value{font-size:14px;color:var(--muted)}
+.card.old{background:#e9eee9;border-style:dashed}
+.old .value{opacity:.55}
+.busy{color:var(--green);font-size:13px;font-weight:600}
+.busy:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#2d9674;margin-right:6px;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.25}}
+@keyframes light{from{background:#e2f7a8;box-shadow:0 0 0 2px #98bd52}}
+.changed{animation:light 1.6s ease-out}
+aside,dialog{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:22px;min-width:0}
+aside{align-self:start;position:sticky;top:16px}
+#chat{height:clamp(175px,38vh,450px);overflow:auto;display:flex;flex-direction:column;gap:14px;margin:16px 0;padding-right:4px}
+#chat p{max-width:95%;border-radius:14px 14px 14px 2px;padding:12px 15px;background:#edf1e9;white-space:pre-wrap;overflow-wrap:anywhere}
+#chat .seller{align-self:flex-end;background:#d6efe6;border-radius:14px 14px 2px}
+#chat small{display:block;font-weight:650;margin-bottom:3px}
+textarea{display:block;width:100%;resize:vertical;padding:12px;border-radius:12px;border:1px solid #bbcfc5;margin:8px 0 10px;line-height:1.4}
+label{font-size:13px;font-weight:650}
+footer,#editor{margin-top:16px}
+#notice,#error{white-space:pre-wrap;color:#963f12;font-size:14px;margin:8px 0}
+dialog{color:inherit;width:min(540px,93%);max-height:85vh}
+dialog::backdrop{background:#112e2866}
+dialog p{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:850px){main{grid-template-columns:1fr;gap:18px}aside{position:static}#chat{height:auto;max-height:240px}}
+@media(max-width:540px){#cards{grid-template-columns:1fr}header{gap:6px}main{padding-top:16px}.card{padding:13px}h1{font-size:29px}}
+@media(prefers-reduced-motion:reduce){.busy:before{animation:none}.changed{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">W</span>Willow Motors</div>
+  <div class="actions"><small id="mode"></small><button id="new">New conversation</button></div>
+</header>
+<main>
+<section>
+  <div class="row"><h1>Consultant desk</h1><span class="badge" id="state" role="status">Connecting</span></div>
+  <p class="hint">Select a card to see who wrote it and which versions they used.</p>
+  <p id="notice"></p>
+  <div id="cards"></div>
+  <div id="editor" hidden>
+    <label for="draft">Seller’s version · requires a new review</label>
+    <textarea id="draft" rows="4"></textarea>
+    <div class="actions"><button id="cancel">Discard edit</button><button class="primary" id="save">Submit for review</button></div>
+  </div>
+  <footer><small id="reason"></small><div class="actions"><button id="edit" disabled>Edit reply</button>
+    <button id="send" class="primary" disabled>Send approved reply</button></div></footer>
+  <p role="alert" id="error"></p>
+</section>
+<aside>
+  <h2>Conversation</h2>
+  <p class="hint">Local demonstration · one shared showroom</p>
+  <div id="chat" aria-live="polite"></div>
+  <form>
+    <label for="message">Write as the buyer</label>
+    <textarea id="message" rows="3" required>I need a family car under 25 thousand, can I pay monthly?</textarea>
+    <div class="actions"><button type="button" id="friday">+ Friday pickup</button><button class="primary" id="ask">Ask</button></div>
+  </form>
+  <p class="hint">Try a second message while the desk is busy. Each question starts a fresh turn.</p>
+</aside>
+</main>
+<dialog><div class="row"><h2 id="title"></h2><button id="close">Close</button></div><div id="history"></div></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const names = {Needs:'Buyer request', Stock:'Inventory', Finance:'Finance', Reply:'Suggested reply',
+               Approval:'Supervisor review', Correction:'Return note'};
+let view, editing, pending = false, epoch = 0;
+const fact = name => view?.cards.find(c => c.name === name);
+const words = v => Array.isArray(v) ? v.join('  ·  ') : v;
+const short = c => c.id.slice(0,8);
+const starter = $('message').value;
+
+for (const [name,title] of Object.entries(names)) {
+  const card = document.createElement('button');
+  card.id = name;
+  card.innerHTML = '<span class="row"><strong></strong><span></span></span><span class="value"></span><small></small>';
+  card.querySelector('strong').textContent = title;
+  card.onclick = () => inspect(fact(name));
+  if (name === 'Stock') {
+    const inventory = document.createElement('div');
+    inventory.className = 'inventory';
+    inventory.innerHTML = '<div class="prices"><button id="price"></button><button id="withdraw">Withdraw price</button></div>';
+    inventory.prepend(card);
+    $('cards').append(inventory);
+  } else {
+    $('cards').append(card);
+  }
+}
+
+function inspect(card) {
+  $('title').textContent = names[card.name];
+  $('history').replaceChildren();
+  for (const c of [card, ...card.basis]) {
+    const p = document.createElement('p'), label = document.createElement('small');
+    label.textContent = (c === card ? 'Recorded by ' : 'Used ' + c.name + ' by ') + (c.author || 'application') + ' · ' + short(c);
+    p.append(label, '\n' + (words(c.value) ?? 'No value'));
+    $('history').append(p);
+  }
+  document.querySelector('dialog').showModal();
+}
+$('close').onclick = () => document.querySelector('dialog').close();
+
+function paint(name) {
+  const el = $(name), c = fact(name);
+  const changed = c && el.dataset.version !== c.id;
+  const status = el.querySelector('.row span');
+  const busy = view.state === 'Working' && !c;
+  status.textContent = c?.value === 'revise' ? 'Revision' :
+    name === 'Reply' && view.approved === c?.id && c ? 'Approved' : c ? 'Recorded' : busy ? 'Working' : '';
+  status.className = busy ? 'busy' : c?.value === 'revise' ? 'badge warn' : '';
+  el.className = 'card' + (['Needs','Reply'].includes(name) ? ' wide' : '') +
+    (c ? '' : ' empty') + (changed || el.classList.contains('changed') ? ' changed' : '');
+  if (changed) {
+    el.classList.remove('changed');
+    void el.offsetWidth;
+    el.classList.add('changed');
+    el.onanimationend = e => { if (e.animationName === 'light') el.classList.remove('changed'); };
+  }
+  el.dataset.version = c?.id ?? '';
+  el.disabled = !c;
+  el.querySelector('.value').textContent = words(c?.value) ?? (busy ? 'Gathering information…' :
+    name === 'Correction' ? 'No changes requested' : 'Awaiting a decision');
+  el.querySelector('small').textContent = c ? c.author + ' · ' + short(c) + ' · ' + c.basis.length + ' inputs' : '';
+}
+
+function render(next) {
+  const reset = view?.session !== next.session;
+  const chatChanged = reset || next.chat.length !== view.chat.length;
+  view = next;
+  if (reset) {
+    editing = null;
+    document.querySelector('dialog').close();
+    $('message').value = view.chat.length ? '' : starter;
+  }
+  $('mode').textContent = view.provider;
+  $('state').textContent = view.state;
+  $('state').className = 'badge' + (['Ready','Working','Settled'].includes(view.state) ? '' : ' warn');
+  $('notice').textContent = view.notice || '';
+  Object.keys(names).forEach(paint);
+  if (chatChanged) {
+    $('chat').replaceChildren();
+    if (!view.chat.length) $('chat').textContent = 'Ask the first question to start the desk.';
+    for (const m of view.chat) {
+      const p = document.createElement('p'), label = document.createElement('small');
+      label.textContent = m.role;
+      p.className = m.role.toLowerCase();
+      p.append(label, m.text);
+      $('chat').append(p);
+    }
+    $('chat').scrollTop = $('chat').scrollHeight;
+  }
+  controls();
+}
+
+function controls() {
+  const reply = fact('Reply'), sent = reply && view.sent === reply.id;
+  const ready = reply && !sent && view.state !== 'Working' && !pending;
+  const approved = ready && view.approved === reply.id;
+  const price = fact('Price');
+  $('price').textContent = price && !price.value ? 'Restore price' : 'Change price';
+  $('price').disabled = !price || pending;
+  $('withdraw').disabled = $('price').disabled || !price?.value;
+  $('editor').hidden = !editing;
+  $('edit').disabled = !ready || !!editing;
+  $('save').disabled = !ready || editing !== reply.id || !$('draft').value.trim();
+  $('send').disabled = !approved || !!editing;
+  $('ask').disabled = $('new').disabled = !view || pending;
+  $('reason').textContent = sent ? 'Sent to buyer' : editing && editing !== reply?.id ? 'Draft changed. Copy your edits, then discard.' :
+    editing ? 'Unsaved edit' : approved ? 'Approved · ' + short(reply) :
+    view?.state === 'Rejected' ? 'Refused · edit before sending' :
+    view?.state === 'Unverified' ? 'Review missing or mismatched' : 'Approval required';
+}
+
+async function command(action, text, version) {
+  if (pending || !view) return;
+  const session = view.session;
+  pending = true;
+  epoch++;
+  controls();
+  $('error').textContent = '';
+  try {
+    const response = await fetch('/desk', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({session,action,text,version})});
+    if (!response.ok) throw Error(response.status === 400 ? await response.text() : 'Desk changed. Check the current version.');
+    if (action === 'ask' && $('message').value.trim() === text) $('message').value = '';
+    if (action === 'edit' || action === 'ask') editing = null;
+    await refresh();
+  } catch (e) { $('error').textContent = e.message; }
+  finally { pending = false; controls(); }
+}
+
+$('price').onclick = () => command('price', null, fact('Price').id);
+$('withdraw').onclick = () => command('withdraw', null, fact('Price').id);
+$('edit').onclick = () => {
+  editing = fact('Reply').id;
+  $('draft').value = fact('Reply').value;
+  controls();
+  $('draft').focus();
+};
+$('draft').oninput = controls;
+$('cancel').onclick = () => { editing = null; controls(); };
+$('save').onclick = () => command('edit', $('draft').value, editing);
+$('send').onclick = () => command('send', null, fact('Reply').id);
+$('new').onclick = () => command('new');
+$('friday').onclick = () => { $('message').value = 'And I need it by Friday.'; $('message').focus(); };
+document.querySelector('form').onsubmit = e => {
+  e.preventDefault();
+  const text = $('message').value.trim();
+  if (text) command('ask', text);
+};
+
+async function refresh() {
+  const ticket = ++epoch;
+  const response = await fetch('/desk', {cache:'no-store'});
+  const next = await response.json();
+  if (ticket === epoch) render(next);
+}
+async function poll() {
+  try { if (!pending) await refresh(); }
+  catch { $('state').textContent = 'Reconnecting'; $('send').disabled = true; }
+  setTimeout(poll, document.hidden ? 2000 : 350);
+}
+controls();
+poll();
+</script>
+</body>
+</html>
