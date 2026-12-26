@@ -52,7 +52,7 @@ Each test links a public member to one requirement using its identifier and exac
 - **S5.** `AddAiSpecialist<T>` returns an invalid answer to the model once with the reason. Nothing is recorded before an answer is valid.
 - **S6.** A second invalid answer fails the call with `AiAnswerException` and records nothing.
 - **S7.** `AddAiSpecialist<T>` treats a failed `IValidatableObject` rule of `T` as an invalid answer, so a rule over several properties reaches the model as a reason.
-- **S8.** `AddAiSpecialist` uses the `IChatClient` registered under the model name. An absent name fails the call, and no other model is called.
+- **S8.** `AddAiSpecialist` uses the `IChatClient` registered under the profile name by default. An absent name fails the call, and no other model is called.
 - **S9.** `AddAiContent<T>` renders media from the typed display value of a selected card.
 - **S10.** Cancellation of the desk reaches the model call, and a late answer records nothing.
 - **S11.** An AI specialist never renders raw source fields or attaches media from a hidden card.
@@ -61,12 +61,26 @@ Each test links a public member to one requirement using its identifier and exac
 - **S14.** Invalid annotations on a nested answer prevent all split writes until the model corrects the answer.
 - **S15.** A request with no displayed cards includes a short user message without reading other visible inputs.
 
+## R. Direct AI calls and profiles
+
+- **R1.** `AiRunner.AskAsync<T>` returns a validated answer in one attempt by default. It takes the visible projected cards and leaves all writes to the caller, including properties marked with `[Put]`.
+- **R2.** `AiRunner.AskAsync` returns plain text without requesting a schema. The profile provider sees the role, attempt, actual response shape and media types of the rendered request.
+- **R3.** Before each attempt the profile provider selects the client and model. The journal records the selection before sending and keeps the actual response model separately.
+- **R4.** An invalid structured answer can be corrected once when enabled. A correction resolves the profile again and keeps the original cards and response schema.
+- **R5.** Registered specialists and roles built from definitions use the same provider. Application data used only for profile selection stays out of the prompt and the recorded answer inputs.
+- **R6.** Concurrent turns can use separate profile providers for the same role. A canceled or failed profile selection never sends the request to another client.
+- **R7.** `AiRunner.AskAsync<T>` uses projected sources for `[OneOf]` constraints. Selecting cards explicitly opens deferred inputs and rejects raw facts.
+- **R8.** Without an application profile provider the default profile uses the configured chat client. A named profile uses the corresponding keyed client.
+- **R9.** Profile selection accepts one or two attempts per request. An unsupported limit fails before the model is called.
+- **R10.** Without explicit keys, direct calls and registered specialists use current projections. Deferred inputs open only for named cards.
+- **R11.** A direct request with no rendered cards fails before profile selection. An unsupported projected type reports the missing renderer.
+
 ## J. Journal of model calls
 
 - **J1.** A registered `IAiJournal` receives every attempt with the desk ID, the name, the model, the cards, the exact messages, the request options with the schema, the raw answer, the usage, and the duration.
 - **J2.** `AiCall.Decisions` lists the facts recorded from an accepted answer. `AiCall.Problem` holds the reason of a rejected one.
 - **J3.** `IAiJournal` receives a failed or canceled call with its problem. The caller sees the failure and unknown usage is `null`.
-- **J4.** `IAiJournal.StartedAsync` records the actual request before each model attempt. `RecordAsync` links its outcome by desk ID and attempt number, including cancellation.
+- **J4.** `IAiJournal.StartedAsync` records the actual request before each model attempt. `RecordAsync` links its outcome by request ID, desk ID and attempt number, including cancellation.
 - **J5.** If the second write of a split answer fails, the failed attempt and the call both retain the first recorded version.
 
 ## F. Flow definitions and YAML
@@ -74,7 +88,7 @@ Each test links a public member to one requirement using its identifier and exac
 
 - **F1.** `Flow.Build` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit.
 - **F2.** `PreparedFlow.OpenAsync` imports file values on their declared floors and prepares accumulating inputs before a desk opens.
-- **F3.** `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing.
+- **F3.** `AddFlowBatyrAi` supplies roles with `How` using the profile named in the definition. Other roles use the application's named specialists, including specialists that write nothing.
 - **F4.** `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt.
 - **F5.** A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card.
 - **F6.** Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer.

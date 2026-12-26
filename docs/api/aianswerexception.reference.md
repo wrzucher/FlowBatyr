@@ -10,13 +10,13 @@
 
 [Source](../../src/FlowBatyr.Ai/AiCall.cs)
 
-The model gave two invalid answers.
+The model did not provide a valid answer within the allowed attempts.
 
 <a id="type-flowbatyr-ai-aianswerexception-ctor"></a>
 
 #### AiAnswerException
 
-The model gave two invalid answers.
+The model did not provide a valid answer within the allowed attempts.
 
 [Source](../../src/FlowBatyr.Ai/AiCall.cs)
 

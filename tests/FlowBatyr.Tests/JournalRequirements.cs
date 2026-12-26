@@ -33,7 +33,7 @@ public sealed class JournalRequirements
         foreach (var call in journal)
         {
             Assert.Equal(Writer, call.Who);
-            Assert.Equal("sales", call.Model);
+            Assert.Equal("sales", call.Profile);
             Assert.Equal(run.Desk, call.Desk);
             Assert.Equal("Van", Assert.IsType<Card<string>>(Assert.Single(call.Cards)).Value);
             var sent = model.Calls[call.Attempt - 1].Messages;
@@ -63,6 +63,7 @@ public sealed class JournalRequirements
         // Assert
         foreach (var call in journal)
         {
+            Assert.Null(call.Model);
             var options = model.Calls[call.Attempt - 1].Options!;
             Assert.NotSame(options, call.Options);
             Assert.Equal(0.4f, call.Options.Temperature);
@@ -87,7 +88,7 @@ public sealed class JournalRequirements
         return Services()
             .AddKeyedSingleton<IChatClient>("sales", model)
             .AddSingleton<IAiJournal>(journal)
-            .AddAiSpecialist<Offer>(Writer, model: "sales", options: options, cards: [Inquiry])
+            .AddAiSpecialist<Offer>(Writer, profile: "sales", options: options, cards: [Inquiry])
             .BuildServiceProvider();
     }
 
@@ -187,7 +188,7 @@ public sealed class JournalRequirements
             }
         };
 
-    /// <summary>J4. `IAiJournal.StartedAsync` records the actual request before each model attempt. `RecordAsync` links its outcome by desk ID and attempt number, including cancellation.</summary>
+    /// <summary>J4. `IAiJournal.StartedAsync` records the actual request before each model attempt. `RecordAsync` links its outcome by request ID, desk ID and attempt number, including cancellation.</summary>
     [FactAttribute]
     [Requirement<IAiJournal>(nameof(IAiJournal.StartedAsync))]
     public async Task A_canceled_retry_preserves_both_requests_and_outcomes()

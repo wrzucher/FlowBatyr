@@ -5,7 +5,7 @@
       "node": {
         "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiAnswerException",
         "name": "AiAnswerException",
-        "summary": "The model gave two invalid answers.",
+        "summary": "The model did not provide a valid answer within the allowed attempts.",
         "remarks": "",
         "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
       },
@@ -14,7 +14,7 @@
           "node": {
             "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiAnswerException.#ctor(System.String)",
             "name": "AiAnswerException",
-            "summary": "The model gave two invalid answers.",
+            "summary": "The model did not provide a valid answer within the allowed attempts.",
             "remarks": "",
             "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
           },
@@ -36,6 +36,283 @@
           },
           "returns": "",
           "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "AiRunner",
+      "node": {
+        "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiRunner",
+        "name": "AiRunner",
+        "summary": "Asks a model using projected cards from an existing desk.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr.Ai/AiRunner.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiRunner.#ctor(FlowBatyr.Ai.IAiProfileProvider,FlowBatyr.Ai.IAiJournal)",
+            "name": "AiRunner",
+            "summary": "Creates a runner for direct requests using the supplied profile provider.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiRunner.cs"
+          },
+          "parameters": [
+            {
+              "name": "profiles",
+              "type": {
+                "name": "IAiProfileProvider",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "journal",
+              "type": {
+                "name": "IAiJournal",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiRunner.AskAsync``1(FocusBatyr.Desk,System.Collections.Generic.IReadOnlyList{FocusBatyr.FactKey},System.Int32,System.String)",
+            "name": "AskAsync&lt;T&gt;",
+            "summary": "Returns a validated structured reply without writing facts, even for properties marked with Put.",
+            "remarks": "Supply the task on the desk. Omit cards to use current projections, or name cards to load deferred inputs. Set maxAttempts to two to allow one correction.",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiRunner.cs"
+          },
+          "parameters": [
+            {
+              "name": "desk",
+              "type": {
+                "name": "Desk",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "cards",
+              "type": {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "FactKey",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "maxAttempts",
+              "type": {
+                "name": "int",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "profile",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.Two_questions_at_one_desk_are_independent_and_neither_writes",
+                "name": "Two_questions_at_one_desk_are_independent_and_neither_writes",
+                "summary": "R1. `AiRunner.AskAsync<T>` returns a validated answer in one attempt by default. It takes the visible projected cards and leaves all writes to the caller, including properties marked with `[Put]`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.The_profile_sees_the_rendered_voice_attachment_and_a_plain_text_request",
+                "name": "The_profile_sees_the_rendered_voice_attachment_and_a_plain_text_request",
+                "summary": "R2. `AiRunner.AskAsync` returns plain text without requesting a schema. The profile provider sees the role, attempt, actual response shape and media types of the rendered request.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.Only_the_projected_catalog_can_supply_the_allowed_codes",
+                "name": "Only_the_projected_catalog_can_supply_the_allowed_codes",
+                "summary": "R7. `AiRunner.AskAsync<T>` uses projected sources for `[OneOf]` constraints. Selecting cards explicitly opens deferred inputs and rejects raw facts.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.The_profile_is_selected_again_only_for_the_requested_second_attempt",
+                "name": "The_profile_is_selected_again_only_for_the_requested_second_attempt",
+                "summary": "R9. Profile selection accepts one or two attempts per request. An unsupported limit fails before the model is called.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.Neither_an_empty_desk_nor_an_unrenderable_card_can_spend_a_request",
+                "name": "Neither_an_empty_desk_nor_an_unrenderable_card_can_spend_a_request",
+                "summary": "R11. A direct request with no rendered cards fails before profile selection. An unsupported projected type reports the missing renderer.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiRunner.AskAsync(FocusBatyr.Desk,System.Collections.Generic.IReadOnlyList{FocusBatyr.FactKey},System.Int32,System.String)",
+            "name": "AskAsync",
+            "summary": "Returns a plain text reply without requesting a schema or writing facts.",
+            "remarks": "Omit cards to use current projections. Set maxAttempts to two to allow one correction.",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiRunner.cs"
+          },
+          "parameters": [
+            {
+              "name": "desk",
+              "type": {
+                "name": "Desk",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "cards",
+              "type": {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "FactKey",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "maxAttempts",
+              "type": {
+                "name": "int",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "profile",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.Two_questions_at_one_desk_are_independent_and_neither_writes",
+                "name": "Two_questions_at_one_desk_are_independent_and_neither_writes",
+                "summary": "R1. `AiRunner.AskAsync<T>` returns a validated answer in one attempt by default. It takes the visible projected cards and leaves all writes to the caller, including properties marked with `[Put]`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.The_profile_sees_the_rendered_voice_attachment_and_a_plain_text_request",
+                "name": "The_profile_sees_the_rendered_voice_attachment_and_a_plain_text_request",
+                "summary": "R2. `AiRunner.AskAsync` returns plain text without requesting a schema. The profile provider sees the role, attempt, actual response shape and media types of the rendered request.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.Only_the_projected_catalog_can_supply_the_allowed_codes",
+                "name": "Only_the_projected_catalog_can_supply_the_allowed_codes",
+                "summary": "R7. `AiRunner.AskAsync<T>` uses projected sources for `[OneOf]` constraints. Selecting cards explicitly opens deferred inputs and rejects raw facts.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.The_profile_is_selected_again_only_for_the_requested_second_attempt",
+                "name": "The_profile_is_selected_again_only_for_the_requested_second_attempt",
+                "summary": "R9. Profile selection accepts one or two attempts per request. An unsupported limit fails before the model is called.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.Neither_an_empty_desk_nor_an_unrenderable_card_can_spend_a_request",
+                "name": "Neither_an_empty_desk_nor_an_unrenderable_card_can_spend_a_request",
+                "summary": "R11. A direct request with no rendered cards fails before profile selection. An unsupported projected type reports the missing renderer.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            }
+          ],
           "raises": []
         }
       ],
@@ -82,7 +359,7 @@
         },
         {
           "node": {
-            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiServices.AddAiSpecialist``1(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String,System.String,System.String,Microsoft.Extensions.AI.ChatOptions,System.Collections.Generic.IReadOnlyList{FocusBatyr.FactKey})",
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiServices.AddAiSpecialist``1(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String,System.String,System.String,Microsoft.Extensions.AI.ChatOptions,System.Collections.Generic.IReadOnlyList{FocusBatyr.FactKey},System.Int32)",
             "name": "AddAiSpecialist&lt;T&gt;",
             "summary": "Asks for a structured decision. The type description supplies the default instruction.",
             "remarks": "",
@@ -117,7 +394,7 @@
               "description": ""
             },
             {
-              "name": "model",
+              "name": "profile",
               "type": {
                 "name": "string",
                 "arguments": [],
@@ -148,6 +425,15 @@
                 "suffix": "?"
               },
               "description": ""
+            },
+            {
+              "name": "maxAttempts",
+              "type": {
+                "name": "int",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
             }
           ],
           "returnType": {
@@ -161,7 +447,7 @@
         },
         {
           "node": {
-            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiServices.AddAiSpecialist(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String,FocusBatyr.FactKey{System.String},System.String,System.String,Microsoft.Extensions.AI.ChatOptions,System.Collections.Generic.IReadOnlyList{FocusBatyr.FactKey})",
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiServices.AddAiSpecialist(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String,FocusBatyr.FactKey{System.String},System.String,System.String,Microsoft.Extensions.AI.ChatOptions,System.Collections.Generic.IReadOnlyList{FocusBatyr.FactKey},System.Int32)",
             "name": "AddAiSpecialist",
             "summary": "Asks for a text decision under the given key.",
             "remarks": "",
@@ -211,7 +497,7 @@
               "description": ""
             },
             {
-              "name": "model",
+              "name": "profile",
               "type": {
                 "name": "string",
                 "arguments": [],
@@ -240,6 +526,15 @@
                   }
                 ],
                 "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "maxAttempts",
+              "type": {
+                "name": "int",
+                "arguments": [],
+                "suffix": ""
               },
               "description": ""
             }
@@ -352,9 +647,18 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.JournalRequirements.A_canceled_retry_preserves_both_requests_and_outcomes",
                 "name": "A_canceled_retry_preserves_both_requests_and_outcomes",
-                "summary": "J4. `IAiJournal.StartedAsync` records the actual request before each model attempt. `RecordAsync` links its outcome by desk ID and attempt number, including cancellation.",
+                "summary": "J4. `IAiJournal.StartedAsync` records the actual request before each model attempt. `RecordAsync` links its outcome by request ID, desk ID and attempt number, including cancellation.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/JournalRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProfileRequirements.The_request_records_the_selected_model_before_the_service_returns_its_model_id",
+                "name": "The_request_records_the_selected_model_before_the_service_returns_its_model_id",
+                "summary": "R3. Before each attempt the profile provider selects the client and model. The journal records the selection before sending and keeps the actual response model separately.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProfileRequirements.cs"
               }
             }
           ],
@@ -429,6 +733,127 @@
                 "name": "A_later_message_does_not_rewrite_the_display",
                 "summary": "V3. The journal keeps the displayed version after another desk changes its source, and the reply cites the original version.",
                 "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "IAiProfileProvider",
+      "node": {
+        "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.IAiProfileProvider",
+        "name": "IAiProfileProvider",
+        "summary": "Chooses a ready client and model for one request using application policy.",
+        "remarks": ""
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.IAiProfileProvider.ResolveAsync(FlowBatyr.Ai.AiRequest,System.Threading.CancellationToken)",
+            "name": "ResolveAsync",
+            "summary": "Called immediately before each attempt, including a correction.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "request",
+              "type": {
+                "name": "AiRequest",
+                "modelId": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiRequest",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "AiProfile",
+                "modelId": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiProfile",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProfileRequirements.A_correction_changes_clients_without_changing_the_original_inquiry",
+                "name": "A_correction_changes_clients_without_changing_the_original_inquiry",
+                "summary": "R4. An invalid structured answer can be corrected once when enabled. A correction resolves the profile again and keeps the original cards and response schema.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProfileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProfileRequirements.A_network_failure_never_starts_a_correction",
+                "name": "A_network_failure_never_starts_a_correction",
+                "summary": "R4. An invalid structured answer can be corrected once when enabled. A correction resolves the profile again and keeps the original cards and response schema.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProfileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProfileRequirements.A_registered_consultant_and_a_file_role_use_the_same_private_routing_data",
+                "name": "A_registered_consultant_and_a_file_role_use_the_same_private_routing_data",
+                "summary": "R5. Registered specialists and roles built from definitions use the same provider. Application data used only for profile selection stays out of the prompt and the recorded answer inputs.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProfileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProfileRequirements.The_same_role_at_the_same_address_uses_each_turns_own_client",
+                "name": "The_same_role_at_the_same_address_uses_each_turns_own_client",
+                "summary": "R6. Concurrent turns can use separate profile providers for the same role. A canceled or failed profile selection never sends the request to another client.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProfileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProfileRequirements.Canceling_profile_selection_never_sends_to_the_selected_or_backup_client",
+                "name": "Canceling_profile_selection_never_sends_to_the_selected_or_backup_client",
+                "summary": "R6. Concurrent turns can use separate profile providers for the same role. A canceled or failed profile selection never sends the request to another client.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProfileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProfileRequirements.A_failed_selection_cannot_fall_back_to_a_configured_client",
+                "name": "A_failed_selection_cannot_fall_back_to_a_configured_client",
+                "summary": "R6. Concurrent turns can use separate profile providers for the same role. A canceled or failed profile selection never sends the request to another client.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProfileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProfileRequirements.The_registered_consultant_uses_the_default_client_and_the_file_requests_the_sales_client",
+                "name": "The_registered_consultant_uses_the_default_client_and_the_file_requests_the_sales_client",
+                "summary": "R8. Without an application profile provider the default profile uses the configured chat client. A named profile uses the corresponding keyed client.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/ProfileRequirements.cs"
               }
             }
           ],
@@ -1089,7 +1514,7 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_registered_clerk_a_model_and_a_person_share_one_plan",
                 "name": "A_registered_clerk_a_model_and_a_person_share_one_plan",
-                "summary": "F3. `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing.",
+                "summary": "F3. `AddFlowBatyrAi` supplies roles with `How` using the profile named in the definition. Other roles use the application's named specialists, including specialists that write nothing.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
               }
@@ -1356,7 +1781,7 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_registered_clerk_a_model_and_a_person_share_one_plan",
                 "name": "A_registered_clerk_a_model_and_a_person_share_one_plan",
-                "summary": "F3. `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing.",
+                "summary": "F3. `AddFlowBatyrAi` supplies roles with `How` using the profile named in the definition. Other roles use the application's named specialists, including specialists that write nothing.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
               }
@@ -1563,7 +1988,7 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.Only_the_named_model_can_answer_for_the_dealer",
                 "name": "Only_the_named_model_can_answer_for_the_dealer",
-                "summary": "S8. `AddAiSpecialist` uses the `IChatClient` registered under the model name. An absent name fails the call, and no other model is called.",
+                "summary": "S8. `AddAiSpecialist` uses the `IChatClient` registered under the profile name by default. An absent name fails the call, and no other model is called.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/AiRequirements.cs"
               }
@@ -1709,6 +2134,14 @@
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.Only_the_requested_display_fetches_its_inputs",
                 "name": "Only_the_requested_display_fetches_its_inputs",
                 "summary": "V4. An AI specialist opens a deferred projection before sending the prompt and leaves unrelated loaders untouched.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.Direct_and_registered_calls_can_share_the_desk_question_or_select_no_cards",
+                "name": "Direct_and_registered_calls_can_share_the_desk_question_or_select_no_cards",
+                "summary": "R10. Without explicit keys, direct calls and registered specialists use current projections. Deferred inputs open only for named cards.",
                 "remarks": ""
               }
             }
@@ -1842,7 +2275,7 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.Only_the_named_model_can_answer_for_the_dealer",
                 "name": "Only_the_named_model_can_answer_for_the_dealer",
-                "summary": "S8. `AddAiSpecialist` uses the `IChatClient` registered under the model name. An absent name fails the call, and no other model is called.",
+                "summary": "S8. `AddAiSpecialist` uses the `IChatClient` registered under the profile name by default. An absent name fails the call, and no other model is called.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/AiRequirements.cs"
               }
@@ -1988,6 +2421,14 @@
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.Only_the_requested_display_fetches_its_inputs",
                 "name": "Only_the_requested_display_fetches_its_inputs",
                 "summary": "V4. An AI specialist opens a deferred projection before sending the prompt and leaves unrelated loaders untouched.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.ProjectionRequirements.Direct_and_registered_calls_can_share_the_desk_question_or_select_no_cards",
+                "name": "Direct_and_registered_calls_can_share_the_desk_question_or_select_no_cards",
+                "summary": "R10. Without explicit keys, direct calls and registered specialists use current projections. Deferred inputs open only for named cards.",
                 "remarks": ""
               }
             }
@@ -2770,6 +3211,222 @@
               }
             ],
             "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.RequestId",
+            "name": "RequestId",
+            "summary": "Identifies this request across its start and completion records.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "Guid",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.Profile",
+            "name": "Profile",
+            "summary": "Gets the profile key requested by the caller.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.ProfileReason",
+            "name": "ProfileReason",
+            "summary": "Gets the selection reason reported by the profile provider.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiCall.ResponseModel",
+            "name": "ResponseModel",
+            "summary": "Gets the model ID reported by the response, if supplied.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiCall.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiProfile",
+        "name": "AiProfile",
+        "summary": "The selected client owns its default model when ModelId is absent. Reason is for the journal only.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr.Ai/AiProfile.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiProfile.Client",
+            "name": "Client",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiProfile.cs"
+          },
+          "type": {
+            "name": "IChatClient",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiProfile.ModelId",
+            "name": "ModelId",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiProfile.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiProfile.Reason",
+            "name": "Reason",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiProfile.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiRequest",
+        "name": "AiRequest",
+        "summary": "Role, optional profile name and requirements derived from the rendered request.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr.Ai/AiProfile.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiRequest.Who",
+            "name": "Who",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiProfile.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiRequest.Profile",
+            "name": "Profile",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiProfile.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiRequest.Attempt",
+            "name": "Attempt",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiProfile.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiRequest.Structured",
+            "name": "Structured",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiProfile.cs"
+          },
+          "type": {
+            "name": "bool",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr.Ai|P:FlowBatyr.Ai.AiRequest.MediaTypes",
+            "name": "MediaTypes",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiProfile.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
           },
           "computed": false
         }
@@ -4007,8 +4664,8 @@
         },
         {
           "node": {
-            "id": "A:FlowBatyr|P:FlowBatyr.SpecialistDefinition.Model",
-            "name": "Model",
+            "id": "A:FlowBatyr|P:FlowBatyr.SpecialistDefinition.Profile",
+            "name": "Profile",
             "summary": "",
             "remarks": "",
             "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"

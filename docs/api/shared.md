@@ -173,5 +173,5 @@ A role supplied by the application or described in the definition.
 | --- | --- |
 | Name | string |
 | How | string? |
-| Model | string? |
+| Profile | string? |
 | Line | int |

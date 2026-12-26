@@ -66,9 +66,9 @@ internal sealed partial class Reader
 
     private SpecialistDefinition Specialist(Entry entry)
     {
-        var role = Block(entry.Value, entry.Name, "How", "Model");
+        var role = Block(entry.Value, entry.Name, "How", "Profile");
         var name = Word(entry.Name) == "everyone" ? "everyone" : entry.Name;
-        return new SpecialistDefinition(name, Get(role, "How"), Get(role, "Model"), entry.Line);
+        return new SpecialistDefinition(name, Get(role, "How"), Get(role, "Profile"), entry.Line);
     }
 
     private PlanCommand Command(YamlNode node)

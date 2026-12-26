@@ -59,7 +59,7 @@ Builds a plan from a definition with text or option facts.
 - F21. `Flow.Build` reports a role template inside a field option at its source line instead of silently dropping it. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
 - F22. The model adapter rejects a model record if deserialization loses a supplied field. No part of that answer is written. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
 - F1. `Flow.Build` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
-- F3. `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F3. `AddFlowBatyrAi` supplies roles with `How` using the profile named in the definition. Other roles use the application's named specialists, including specialists that write nothing. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F4. `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F5. A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F6. Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
@@ -103,7 +103,7 @@ Builds a plan with typed keys for facts that declare fields.
 - F21. `Flow.Build` reports a role template inside a field option at its source line instead of silently dropping it. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
 - F22. The model adapter rejects a model record if deserialization loses a supplied field. No part of that answer is written. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
 - F1. `Flow.Build` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
-- F3. `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F3. `AddFlowBatyrAi` supplies roles with `How` using the profile named in the definition. Other roles use the application's named specialists, including specialists that write nothing. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F4. `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F5. A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F6. Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
@@ -141,7 +141,7 @@ Calls a keyed specialist once without running a plan.
 - S5. `AddAiSpecialist<T>` returns an invalid answer to the model once with the reason. Nothing is recorded before an answer is valid. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S6. A second invalid answer fails the call with `AiAnswerException` and records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S7. `AddAiSpecialist<T>` treats a failed `IValidatableObject` rule of `T` as an invalid answer, so a rule over several properties reaches the model as a reason. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
-- S8. `AddAiSpecialist` uses the `IChatClient` registered under the model name. An absent name fails the call, and no other model is called. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S8. `AddAiSpecialist` uses the `IChatClient` registered under the profile name by default. An absent name fails the call, and no other model is called. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S9. `AddAiContent<T>` renders media from the typed display value of a selected card. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S10. Cancellation of the desk reaches the model call, and a late answer records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S11. An AI specialist never renders raw source fields or attaches media from a hidden card. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
@@ -159,6 +159,7 @@ Calls a keyed specialist once without running a plan.
 - V1. An AI specialist opens the selected cards in order and takes only projected rows, including each displayed entry of a series.
 - V2. A selected raw fact with no projection fails the call before any request, without taking the fact.
 - V4. An AI specialist opens a deferred projection before sending the prompt and leaves unrelated loaders untouched.
+- R10. Without explicit keys, direct calls and registered specialists use current projections. Deferred inputs open only for named cards.
 
 <a id="type-flowbatyr-flow-callasync-4a51ee0b"></a>
 
@@ -188,7 +189,7 @@ Calls just one specialist using the given plan's bindings.
 - S5. `AddAiSpecialist<T>` returns an invalid answer to the model once with the reason. Nothing is recorded before an answer is valid. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S6. A second invalid answer fails the call with `AiAnswerException` and records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S7. `AddAiSpecialist<T>` treats a failed `IValidatableObject` rule of `T` as an invalid answer, so a rule over several properties reaches the model as a reason. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
-- S8. `AddAiSpecialist` uses the `IChatClient` registered under the model name. An absent name fails the call, and no other model is called. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S8. `AddAiSpecialist` uses the `IChatClient` registered under the profile name by default. An absent name fails the call, and no other model is called. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S9. `AddAiContent<T>` renders media from the typed display value of a selected card. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S10. Cancellation of the desk reaches the model call, and a late answer records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S11. An AI specialist never renders raw source fields or attaches media from a hidden card. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
@@ -206,6 +207,7 @@ Calls just one specialist using the given plan's bindings.
 - V1. An AI specialist opens the selected cards in order and takes only projected rows, including each displayed entry of a series.
 - V2. A selected raw fact with no projection fails the call before any request, without taking the fact.
 - V4. An AI specialist opens a deferred projection before sending the prompt and leaves unrelated loaders untouched.
+- R10. Without explicit keys, direct calls and registered specialists use current projections. Deferred inputs open only for named cards.
 
 <a id="type-flowbatyr-flow-runasync"></a>
 

@@ -28,7 +28,7 @@ Enables model specialists declared in a flow definition.
 
 **Returns:** IServiceCollection
 
-<a id="type-flowbatyr-ai-aiservices-addaispecialist-581b2055"></a>
+<a id="type-flowbatyr-ai-aiservices-addaispecialist-b28bff3c"></a>
 
 #### AddAiSpecialist&lt;T&gt;
 
@@ -43,13 +43,14 @@ Asks for a structured decision. The type description supplies the default instru
 | services | IServiceCollection |
 | who | string |
 | instruction | string? |
-| model | string? |
+| profile | string? |
 | options | ChatOptions? |
 | cards | IReadOnlyList&lt;FactKey&gt;? |
+| maxAttempts | int |
 
 **Returns:** IServiceCollection
 
-<a id="type-flowbatyr-ai-aiservices-addaispecialist-b631fc14"></a>
+<a id="type-flowbatyr-ai-aiservices-addaispecialist-c9a7ca1e"></a>
 
 #### AddAiSpecialist
 
@@ -65,9 +66,10 @@ Asks for a text decision under the given key.
 | who | string |
 | fact | FactKey&lt;string&gt; |
 | instruction | string? |
-| model | string? |
+| profile | string? |
 | options | ChatOptions? |
 | cards | IReadOnlyList&lt;FactKey&gt;? |
+| maxAttempts | int |
 
 **Returns:** IServiceCollection
 

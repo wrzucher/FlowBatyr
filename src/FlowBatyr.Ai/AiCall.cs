@@ -17,7 +17,29 @@ public interface IAiJournal
 public sealed record AiCall(
     Guid Desk, string Who, string? Model, IReadOnlyList<Card> Cards, IReadOnlyList<ChatMessage> Messages,
     ChatOptions Options, int Attempt, string? Answer, UsageDetails? Usage, TimeSpan Duration, string? Problem,
-    IReadOnlyList<Fact> Decisions, CallState? State = null);
+    IReadOnlyList<Fact> Decisions, CallState? State = null)
+{
+    /// <summary>Identifies this request across its start and completion records.</summary>
+    public Guid RequestId { get; init; } = Guid.NewGuid();
 
-/// <summary>The model gave two invalid answers.</summary>
+    /// <summary>Gets the profile key requested by the caller.</summary>
+    public string? Profile
+    {
+        get; init;
+    }
+
+    /// <summary>Gets the selection reason reported by the profile provider.</summary>
+    public string? ProfileReason
+    {
+        get; init;
+    }
+
+    /// <summary>Gets the model ID reported by the response, if supplied.</summary>
+    public string? ResponseModel
+    {
+        get; init;
+    }
+}
+
+/// <summary>The model did not provide a valid answer within the allowed attempts.</summary>
 public sealed class AiAnswerException(string reason) : Exception(reason);

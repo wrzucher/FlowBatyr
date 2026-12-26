@@ -95,7 +95,7 @@ public sealed class FileRequirements
           Reply: { By: sales }
         """;
 
-    /// <summary>F3. `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing.</summary>
+    /// <summary>F3. `AddFlowBatyrAi` supplies roles with `How` using the profile named in the definition. Other roles use the application's named specialists, including specialists that write nothing.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.Build))]
     public async Task A_registered_clerk_a_model_and_a_person_share_one_plan()
@@ -554,7 +554,7 @@ public sealed class FileRequirements
 
     private const string BranchOffer = """
         Plan: [{ Lead: sales, Answer: Reply }]
-        Specialists: { sales: { How: Sell vans, Model: vans } }
+        Specialists: { sales: { How: Sell vans, Profile: vans } }
         Facts:
           Offer: { Value: Today, Seen: { sales: "Vans {value}" } }
           Reply: { By: sales }

@@ -6,7 +6,7 @@ using OpenAI;
 using System.ClientModel;
 
 var builder = WebApplication.CreateBuilder(args.Where(a => a != "--smoke").ToArray());
-var provider = RegisterModel(builder.Services, builder.Configuration);
+var provider = RegisterProfiles(builder.Services, builder.Configuration);
 builder.Services.AddFocusBatyr().AddFlowBatyr().AddFlowBatyrAi()
     .AddKeyedSingleton<ISpecialist, Intake>("intake")
     .AddKeyedSingleton<ISpecialist, Inventory>("inventory")
@@ -32,19 +32,19 @@ app.MapGet("/desk", () => showroom.RequestAsync(null));
 app.MapPost("/desk", (Command command) => showroom.RequestAsync(command));
 await app.RunAsync();
 
-static string RegisterModel(IServiceCollection services, IConfiguration config)
+static string RegisterProfiles(IServiceCollection services, IConfiguration config)
 {
     if (config["AI:Provider"] == "Codex")
     {
         var executable = config["AI:Executable"] ?? "codex";
         var selected = config["AI:Model"] ?? "gpt-5.6-luna";
-        services.AddSingleton<IChatClient>(new CodexClient(executable, selected));
+        SalesProfiles.Register(services, selected, config["AI:RevisionModel"], name => new CodexClient(executable, name));
         return $"Codex · {selected}";
     }
 
     if (string.IsNullOrWhiteSpace(config["AI:Key"]))
     {
-        services.AddSingleton<IChatClient, Script>();
+        SalesProfiles.Register(services, "script", "script-revision", _ => new Script());
         return "Scripted model";
     }
 
@@ -57,7 +57,11 @@ static string RegisterModel(IServiceCollection services, IConfiguration config)
 
     var credentials = new ApiKeyCredential(config["AI:Key"]!);
     var options = new OpenAIClientOptions { Endpoint = endpoint };
-    services.AddSingleton<IChatClient>(_ => new OpenAI.Chat.ChatClient(model, credentials, options).AsIChatClient());
+    SalesProfiles.Register(
+        services,
+        model,
+        config["AI:RevisionModel"],
+        name => new OpenAI.Chat.ChatClient(name, credentials, options).AsIChatClient());
     return model;
 }
 
@@ -66,6 +70,7 @@ internal sealed class ConsoleJournal : IAiJournal
     public Task StartedAsync(AiCall call)
     {
         Console.WriteLine($"{call.Who} · desk {call.Desk} · attempt {call.Attempt} · {call.Cards.Count} cards");
+        Console.WriteLine($"Selected {call.Model} ({call.ProfileReason})");
         return Task.CompletedTask;
     }
 

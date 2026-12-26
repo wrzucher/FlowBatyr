@@ -2,11 +2,15 @@
 
 ## Domains
 
-- [AiAnswerException](aianswerexception.md) — The model gave two invalid answers.
+- [AiAnswerException](aianswerexception.md) — The model did not provide a valid answer within the allowed attempts.
+
+- [AiRunner](airunner.md) — Asks a model using projected cards from an existing desk.
 
 - [AiServices](aiservices.md) — Registers model specialists and media on their desks.
 
 - [IAiJournal](iaijournal.md) — Receives one record for each model attempt.
+
+- [IAiProfileProvider](iaiprofileprovider.md) — Chooses a ready client and model for one request using application policy.
 
 - [PutAttribute](putattribute.md) — Records this property as a fact. A null value is skipped.
 

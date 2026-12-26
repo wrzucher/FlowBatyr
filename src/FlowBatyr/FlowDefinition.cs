@@ -42,7 +42,7 @@ public sealed record FlowDefinition
 public sealed record FloorDefinition(string Name, string TypeName, int Line = 0);
 
 /// <summary>A role supplied by the application or described in the definition.</summary>
-public sealed record SpecialistDefinition(string Name, string? How = null, string? Model = null, int Line = 0);
+public sealed record SpecialistDefinition(string Name, string? How = null, string? Profile = null, int Line = 0);
 
 /// <summary>A fact source, its possible values and its audience.</summary>
 public sealed record FactDefinition(string Name, int Line = 0)

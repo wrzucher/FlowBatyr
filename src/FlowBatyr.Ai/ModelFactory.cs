@@ -15,7 +15,7 @@ internal sealed class ModelFactory : IModelFactory
             services,
             cards,
             DefinitionAnswer.Instruction(role.How!, outputs),
-            role.Model,
+            role.Profile,
             null,
             inputs => reviewer
                 ? new StructuredAnswer<Review>(inputs, PreparedFlow.ReviewKey)

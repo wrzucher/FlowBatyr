@@ -21,19 +21,41 @@ internal sealed class Decision<T>(FactKey<T> key, T value) : Decision
     internal override async Task<Fact> SaveAsync(Desk desk) => await desk.PutAsync(key, value);
 }
 
-internal interface IAnswer
+internal interface IReply<T>
 {
-    ChatResponseFormat Format
+    ChatResponseFormat? Format
     {
         get;
     }
 
-    IReadOnlyList<Decision> Read(string text);
+    T Read(string text);
+
+    Task SaveAsync(Desk desk, T value, List<Fact> written) => Task.CompletedTask;
+}
+
+internal interface IAnswer : IReply<IReadOnlyList<Decision>>
+{
+    async Task IReply<IReadOnlyList<Decision>>.SaveAsync(Desk desk, IReadOnlyList<Decision> value, List<Fact> written)
+    {
+        foreach (var decision in value)
+        {
+            written.Add(await decision.SaveAsync(desk));
+        }
+    }
+}
+
+internal sealed class PlainTextReply : IReply<string>
+{
+    public ChatResponseFormat? Format => null;
+
+    public string Read(string text) => string.IsNullOrWhiteSpace(text)
+        ? throw new ValidationException("The reply cannot be empty.")
+        : text;
 }
 
 internal sealed class TextAnswer(FactKey<string> fact) : IAnswer
 {
-    public ChatResponseFormat Format { get; } = new StructuredAnswer<Reply>([]).Format;
+    public ChatResponseFormat Format { get; } = new StructuredReply<Reply>([]).Format;
 
     public IReadOnlyList<Decision> Read(string text)
     {
@@ -49,7 +71,7 @@ internal sealed class TextAnswer(FactKey<string> fact) : IAnswer
     private sealed record Reply(string Text);
 }
 
-internal sealed class StructuredAnswer<T> : IAnswer
+internal sealed class StructuredReply<T> : IReply<T>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -61,23 +83,10 @@ internal sealed class StructuredAnswer<T> : IAnswer
     };
 
     private readonly Choices choices;
-    private readonly FactKey<T> output;
-    private readonly List<IPart> parts = [];
 
-    internal StructuredAnswer(IReadOnlyList<Fact> facts, FactKey<T>? key = null)
+    internal StructuredReply(IReadOnlyList<Fact> facts)
     {
-        output = key ?? new FactKey<T>(typeof(T).Name);
         choices = new Choices(facts);
-        foreach (var property in typeof(T).GetProperties(BindingFlags.Instance | BindingFlags.Public))
-        {
-            if (property.GetCustomAttribute<PutAttribute>() is { } put)
-            {
-                var target = put.Target(property);
-                var part = typeof(Part<>).MakeGenericType(typeof(T), target.Type);
-                parts.Add((IPart)Activator.CreateInstance(part, property, target.Name)!);
-            }
-        }
-
         var schema = Json.GetJsonSchemaAsNode(typeof(T), new JsonSchemaExporterOptions
         {
             TreatNullObliviousAsNonNullable = true,
@@ -144,10 +153,40 @@ internal sealed class StructuredAnswer<T> : IAnswer
         get;
     }
 
-    public IReadOnlyList<Decision> Read(string text)
+    public T Read(string text)
     {
         var value = JsonSerializer.Deserialize<T>(text, Json) ?? throw new ValidationException("The answer is null.");
         choices.Check(value);
+        return value;
+    }
+}
+
+internal sealed class StructuredAnswer<T> : IAnswer
+{
+    private readonly StructuredReply<T> reply;
+    private readonly FactKey<T> output;
+    private readonly List<IPart> parts = [];
+
+    internal StructuredAnswer(IReadOnlyList<Fact> facts, FactKey<T>? key = null)
+    {
+        output = key ?? new FactKey<T>(typeof(T).Name);
+        reply = new StructuredReply<T>(facts);
+        foreach (var property in typeof(T).GetProperties(BindingFlags.Instance | BindingFlags.Public))
+        {
+            if (property.GetCustomAttribute<PutAttribute>() is { } put)
+            {
+                var target = put.Target(property);
+                var part = typeof(Part<>).MakeGenericType(typeof(T), target.Type);
+                parts.Add((IPart)Activator.CreateInstance(part, property, target.Name)!);
+            }
+        }
+    }
+
+    public ChatResponseFormat Format => reply.Format;
+
+    public IReadOnlyList<Decision> Read(string text)
+    {
+        var value = reply.Read(text);
         if (parts.Count == 0)
         {
             return [new Decision<T>(output, value)];

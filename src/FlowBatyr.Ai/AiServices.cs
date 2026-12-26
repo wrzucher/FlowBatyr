@@ -14,6 +14,16 @@ public static class AiServices
     public static IServiceCollection AddFlowBatyrAi(this IServiceCollection services)
     {
         services.TryAddSingleton<IModelFactory, ModelFactory>();
+        return AddRunner(services);
+    }
+
+    private static IServiceCollection AddRunner(IServiceCollection services)
+    {
+        services.TryAddScoped<IAiProfileProvider, RegisteredProfiles>();
+        services.TryAddScoped(provider => new AiRunner(
+            provider.GetRequiredService<IAiProfileProvider>(),
+            provider.GetService<IAiJournal>(),
+            provider.GetServices<Media>().ToArray()));
         return services;
     }
 
@@ -22,17 +32,19 @@ public static class AiServices
         this IServiceCollection services,
         string who,
         string? instruction = null,
-        string? model = null,
+        string? profile = null,
         ChatOptions? options = null,
-        IReadOnlyList<FactKey>? cards = null) =>
+        IReadOnlyList<FactKey>? cards = null,
+        int maxAttempts = 2) =>
         Register(
             services,
             who,
             instruction ?? typeof(T).GetCustomAttribute<DescriptionAttribute>()?.Description,
-            model,
+            profile,
             options,
-            cards ?? [],
-            facts => new StructuredAnswer<T>(facts));
+            cards,
+            facts => new StructuredAnswer<T>(facts),
+            maxAttempts);
 
     /// <summary>Asks for a text decision under the given key.</summary>
     public static IServiceCollection AddAiSpecialist(
@@ -40,10 +52,11 @@ public static class AiServices
         string who,
         FactKey<string> fact,
         string? instruction = null,
-        string? model = null,
+        string? profile = null,
         ChatOptions? options = null,
-        IReadOnlyList<FactKey>? cards = null) =>
-        Register(services, who, instruction, model, options, cards ?? [], _ => new TextAnswer(fact));
+        IReadOnlyList<FactKey>? cards = null,
+        int maxAttempts = 2) =>
+        Register(services, who, instruction, profile, options, cards, _ => new TextAnswer(fact), maxAttempts);
 
     /// <summary>Renders a projected card of type T as model content.</summary>
     public static IServiceCollection AddAiContent<T>(this IServiceCollection services, Func<T, IEnumerable<AIContent>> contents) =>
@@ -53,30 +66,32 @@ public static class AiServices
         IServiceCollection services,
         string who,
         string? instruction,
-        string? model,
+        string? profile,
         ChatOptions? options,
-        IReadOnlyList<FactKey> cards,
-        Func<IReadOnlyList<Fact>, IAnswer> answer) =>
-        services.AddKeyedTransient<ISpecialist>(who, (provider, _) =>
-            Create(provider, cards, instruction, model, options, answer));
+        IReadOnlyList<FactKey>? cards,
+        Func<IReadOnlyList<Fact>, IAnswer> answer,
+        int maxAttempts) =>
+        AddRunner(services).AddKeyedTransient<ISpecialist>(who, (provider, _) =>
+            Create(provider, cards, instruction, profile, options, answer, maxAttempts: maxAttempts));
 
     internal static ISpecialist Create(
         IServiceProvider provider,
-        IReadOnlyList<FactKey> cards,
+        IReadOnlyList<FactKey>? cards,
         string? instruction,
-        string? model,
+        string? profile,
         ChatOptions? options,
         Func<IReadOnlyList<Fact>, IAnswer> answer,
         FactKey<string>? instructionSource = null,
-        string? expectedSource = null) =>
+        string? expectedSource = null,
+        int maxAttempts = 2) =>
         new AiSpecialist(
-            model is null ? provider.GetRequiredService<IChatClient>() : provider.GetRequiredKeyedService<IChatClient>(model),
+            provider.GetRequiredService<AiRunner>(),
             new Presentation(cards, provider.GetServices<Media>().ToArray()),
-            provider.GetService<IAiJournal>(),
             instruction,
-            model,
+            profile,
             options,
             answer,
             instructionSource,
-            expectedSource);
+            expectedSource,
+            maxAttempts);
 }

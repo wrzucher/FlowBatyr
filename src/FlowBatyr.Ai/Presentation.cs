@@ -5,28 +5,24 @@ namespace FlowBatyr.Ai;
 
 internal sealed record Prompt(IReadOnlyList<Card> Cards, List<ChatMessage> Messages);
 
-internal sealed class Presentation(IReadOnlyList<FactKey> keys, Media[] media)
+internal sealed class Presentation(IReadOnlyList<FactKey>? keys, Media[] media)
 {
     internal async Task<Prompt> OpenAsync(Desk desk, string? instruction)
     {
         var cards = new List<Card>();
         var contents = new List<AIContent>();
-        foreach (var key in keys)
+        foreach (var card in await SelectAsync(desk))
         {
-            foreach (var card in await OpenAsync(desk, key))
+            if (card.Projection is null)
             {
-                if (card.Projection is null)
-                {
-                    throw new FocusException($"'{card.Name}' must be projected before it can be sent to a model.");
-                }
+                throw new FocusException($"'{card.Name}' must be projected before it can be sent to a model.");
+            }
 
-                var before = contents.Count;
-                Render(card, contents);
-                if (contents.Count > before)
-                {
-                    cards.Add(card);
-                    desk.Take(card);
-                }
+            var before = contents.Count;
+            Render(card, contents);
+            if (contents.Count > before)
+            {
+                cards.Add(card);
             }
         }
 
@@ -42,7 +38,29 @@ internal sealed class Presentation(IReadOnlyList<FactKey> keys, Media[] media)
         }
 
         messages.Add(new(ChatRole.User, contents));
+        foreach (var card in cards)
+        {
+            desk.Take(card);
+        }
+
         return new Prompt(cards, messages);
+    }
+
+    private async Task<IReadOnlyList<Card>> SelectAsync(Desk desk)
+    {
+        if (keys is null)
+        {
+            var visible = await desk.PeekCardsAsync();
+            return visible.Where(card => card.Projection is not null).ToArray();
+        }
+
+        var result = new List<Card>();
+        foreach (var key in keys)
+        {
+            result.AddRange(await OpenAsync(desk, key));
+        }
+
+        return result;
     }
 
     private async Task<IReadOnlyList<Card>> OpenAsync(Desk desk, FactKey key)
@@ -75,9 +93,19 @@ internal sealed class Presentation(IReadOnlyList<FactKey> keys, Media[] media)
             contents.Add(content.Value);
         }
 
+        var supported = card is Card<string> or Card<AIContent>;
         foreach (var source in media)
         {
-            contents.AddRange(source.Render(card));
+            if (source.Render(card) is { } rendered)
+            {
+                supported = true;
+                contents.AddRange(rendered);
+            }
+        }
+
+        if (!supported)
+        {
+            throw new InvalidOperationException($"No content renderer for '{card.Name}'.");
         }
     }
 }
@@ -91,7 +119,7 @@ internal abstract class Media
 
     internal abstract Task<IReadOnlyList<Card>> OpenAsync(Desk desk, string name);
 
-    internal abstract IEnumerable<AIContent> Render(Card card);
+    internal abstract IEnumerable<AIContent>? Render(Card card);
 }
 
 internal sealed class Media<T>(Func<T, IEnumerable<AIContent>> contents) : Media
@@ -101,5 +129,5 @@ internal sealed class Media<T>(Func<T, IEnumerable<AIContent>> contents) : Media
     internal override async Task<IReadOnlyList<Card>> OpenAsync(Desk desk, string name) =>
         await desk.OpenCardsAsync(new FactKey<T>(name));
 
-    internal override IEnumerable<AIContent> Render(Card card) => card is Card<T> typed ? contents(typed.Value) : [];
+    internal override IEnumerable<AIContent>? Render(Card card) => card is Card<T> typed ? contents(typed.Value) : null;
 }

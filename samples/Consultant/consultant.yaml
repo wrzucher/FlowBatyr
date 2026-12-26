@@ -11,6 +11,7 @@ Specialists:
   inventory: {}
   credit: {}
   consultant:
+    Profile: sales
     How: |
       Write a short reply to the buyer using the visible inventory and the latest buyer request.
       Quote the exact current price. With no price, say "price pending" and give no figures.

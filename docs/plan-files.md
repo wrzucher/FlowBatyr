@@ -33,7 +33,7 @@ Facts:
     Seen: { manager: "Review: {value}", sales: "Previous draft: {value}" }
 ```
 
-Register the named warehouse and finance specialists. Call `services.AddFlowBatyrAi()` and register a default chat client for the two roles with `How`. To select a named client, add `Model` beside `How`.
+Register the named warehouse and finance specialists. Call `services.AddFlowBatyrAi()` and register a default chat client for the two roles with `How`. Use `Profile` beside `How` to request a named [profile](ai-profiles.md). The earlier `Model` spelling remains an alias for `Profile`. Supplying both is a duplicate key.
 
 ```csharp
 var definition = FlowFile.Read(text);

@@ -207,7 +207,7 @@ public sealed class AiRequirements
         Assert.Equal(new Quote(10, 2), (await turn.GetAsync<Quote>())!.Value);
     }
 
-    /// <summary>S8. `AddAiSpecialist` uses the `IChatClient` registered under the model name. An absent name fails the call, and no other model is called.</summary>
+    /// <summary>S8. `AddAiSpecialist` uses the `IChatClient` registered under the profile name by default. An absent name fails the call, and no other model is called.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.CallAsync))]
     public async Task Only_the_named_model_can_answer_for_the_dealer()
@@ -216,8 +216,8 @@ public sealed class AiRequirements
         var other = new Model("Other");
         var approved = new Model("""{"text":"Approved"}""");
         using var services = Services().AddSingleton<IChatClient>(other).AddKeyedSingleton<IChatClient>("sales", approved)
-            .AddAiSpecialist(Writer, Sales.Reply, model: "sales")
-            .AddAiSpecialist(Reviewer, Sales.Note, model: "missing").BuildServiceProvider();
+            .AddAiSpecialist(Writer, Sales.Reply, profile: "sales")
+            .AddAiSpecialist(Reviewer, Sales.Note, profile: "missing").BuildServiceProvider();
         var turn = services.OpenForAi();
 
         // Act

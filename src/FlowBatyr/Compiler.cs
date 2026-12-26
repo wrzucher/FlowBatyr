@@ -97,16 +97,16 @@ internal sealed partial class Compiler(Type[] floors, IReadOnlyList<FactKey> bin
             Required(specialist.Line, "How instruction", specialist.How);
         }
 
-        if (specialist.Model is not null)
+        if (specialist.Profile is not null)
         {
-            Required(specialist.Line, "model name", specialist.Model);
+            Required(specialist.Line, "profile name", specialist.Profile);
             if (specialist.How is null)
             {
-                Error(specialist.Line, $"Model on '{specialist.Name}' requires How.");
+                Error(specialist.Line, $"Profile on '{specialist.Name}' requires How.");
             }
         }
 
-        if (!roles.TryAdd(specialist.Name, new Role(specialist.Name, specialist.How, specialist.Model)))
+        if (!roles.TryAdd(specialist.Name, new Role(specialist.Name, specialist.How, specialist.Profile)))
         {
             Error(specialist.Line, $"Repeated specialist '{specialist.Name}'.");
         }

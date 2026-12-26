@@ -106,4 +106,32 @@ public sealed class ProjectionRequirements
         // Assert
         Assert.Equal("Inquiry: Van\n", Assert.Single(Assert.Single(model.Calls).Messages).Text);
     }
+
+    /// <summary>R10. Without explicit keys, direct calls and registered specialists use current projections. Deferred inputs open only for named cards.</summary>
+    [FactAttribute]
+    [Requirement<Flow>(nameof(Flow.CallAsync))]
+    public async Task Direct_and_registered_calls_can_share_the_desk_question_or_select_no_cards()
+    {
+        // Arrange
+        var model = new Model("Direct", """{"text":"Registered"}""", "Empty");
+        var journal = new Journal();
+        using var services = Services().AddSingleton<IAiJournal>(journal)
+            .AddSingleton<IChatClient>(model).AddAiSpecialist(Writer, Sales.Reply).BuildServiceProvider();
+        var turn = services.OpenForAi();
+        var question = await turn.Desk(Customer).PutAsync(new Request("When can I collect the car?"));
+        var ai = services.GetRequiredService<AiRunner>();
+
+        // Act
+        await ai.AskAsync(turn.Desk(Writer));
+        var call = await services.Runner().CallAsync(turn, Writer, TestToken);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ai.AskAsync(turn.Desk(Writer), []));
+
+        // Assert
+        Assert.Equal(CallState.Completed, call.State);
+        Assert.Equal(2, journal.Count);
+        Assert.Equal(question.Ref, Assert.Single(Assert.Single(journal[0].Cards).Sources).Ref);
+        Assert.Equal(question.Ref, Assert.Single(Assert.Single(journal[1].Cards).Sources).Ref);
+        Assert.Equal(journal[0].Messages.Single().Text, journal[1].Messages.Single().Text);
+        Assert.Equal(2, model.Calls.Count);
+    }
 }

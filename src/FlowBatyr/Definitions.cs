@@ -3,7 +3,7 @@ using FocusBatyr;
 
 namespace FlowBatyr;
 
-internal sealed record Role(string Name, string? How, string? Model);
+internal sealed record Role(string Name, string? How, string? Profile);
 
 internal sealed record Words(string Who, string Text, int Line)
 {

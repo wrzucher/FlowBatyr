@@ -59,7 +59,18 @@ Plan:
 
 `FlowBatyr.Files` reads YAML into a `FlowDefinition` and reports format errors. It depends on the core library and YamlDotNet. `Flow.Build` in the core validates the definition and prepares a plan, initial values and projections. An editor or application can supply the same DTO directly. See the [two input examples](docs/plan-files.md#building-without-yaml).
 
-For model roles, reference `FlowBatyr.Ai` and call `AddFlowBatyrAi()`. Keep the Flow packages on the same preview version. The current `How` and `Model` settings are provisional. Plans with only application specialists need no model adapter.
+For model roles, reference `FlowBatyr.Ai` and call `AddFlowBatyrAi()`. Keep the Flow packages on the same preview version. A role can name a `Profile`. The application chooses the client and model for each request. Plans with only application specialists need no model adapter.
+
+## Ask once or use a specialist
+
+```csharp
+var ai = new AiRunner(profiles, journal);
+var offer = await ai.AskAsync<Offer>(desk);
+```
+
+Put the task on the desk as a projection. The direct call uses current projected cards and returns a validated result. The caller decides whether to write it. Omit the type argument for plain text. A direct call makes one attempt by default. Set `maxAttempts: 2` to allow one correction. A registered specialist writes its decisions and allows one correction by default.
+
+The same [profile provider](docs/ai-profiles.md) handles direct calls, C# specialists and YAML roles. In the [sample](samples/Consultant/SalesProfiles.cs), a rejected draft changes the selection for the next consultant request. The scripted demo prints the selected model and reason. For real calls, the optional `AI__RevisionModel` selects an alternate model on the same service. Omit it to keep the configured model.
 
 ## Prepare a turn
 
