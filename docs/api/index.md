@@ -16,7 +16,7 @@
 
 - [CasePlan](caseplan.md) — An ordered list of specialist groups with an optional final lead.
 
-- [FlowFile](flowfile.md) — Reads English or Russian YAML into a portable flow definition.
+- [FlowFile](flowfile.md) — Reads YAML with English keys into a portable flow definition.
 
 - [FlowFileException](flowfileexception.md) — The input does not match the YAML document format.
 

@@ -27,7 +27,7 @@ public sealed class FileBindingRequirements
             Plan: [{ Call: stock }]
             Specialists: { stock: { How: Pick paint } }
             Facts:
-              Finish: { By: stock, Fields: [Color] }
+              Finish: { By: stock, Fields: { Color: {} } }
             """;
 
         // Act
@@ -141,7 +141,7 @@ public sealed class FileBindingRequirements
             Plan: [{ Call: sales }]
             Specialists: { sales: { How: Reply }, manager: {} }
             Facts:
-              Message: { From: buyer, Accumulates: yes, Seen: { sales: "Buyer {value}" } }
+              Message: { From: buyer, Accumulates: true, Seen: { sales: "Buyer {value}" } }
               Cost: { From: inventory, Seen: { manager: "{value}" } }
               Price: { From: inventory, Seen: { sales: "Price {value}" } }
               Reply: { By: sales }
@@ -233,8 +233,8 @@ public sealed class FileBindingRequirements
             Plan: [{ Call: stock }]
             Specialists: { stock: { How: Suggest tires } }
             Facts:
-              Advice: { By: stock, Optional: yes, Fields: [Tires] }
-              Routes: { By: stock, Optional: yes, Several: yes, Options: { local: Nearby } }
+              Advice: { By: stock, Optional: true, Fields: { Tires: {} } }
+              Routes: { By: stock, Optional: true, Several: true, Options: { local: { Hint: Nearby } } }
             """;
         var file = Flow.Build(FlowFile.Read(plan), [new FactKey<Advice>("Advice")]);
         var model = new Model("""{"Advice":null,"Routes":null}""");
@@ -274,7 +274,7 @@ public sealed class FileBindingRequirements
             Specialists: { stock: { How: Choose routes } }
             Facts:
               Reply: { By: stock }
-              Routes: { By: stock, Several: yes, Options: { local: Nearby } }
+              Routes: { By: stock, Several: true, Options: { local: { Hint: Nearby } } }
             """));
         const string empty = """{"Reply":"Ready","Routes":[]}""";
         var model = new Model(empty, empty);
@@ -304,18 +304,20 @@ public sealed class FileBindingRequirements
             Facts:
               Advice:
                 By: stock
-                Fields: [Tires]
-                Options of Tires:
-                  winter:
-                    When: Snow
-                    sales: Offer winter tires
+                Fields:
+                  Tires:
+                    Options:
+                      winter:
+                        Hint: Snow
+                        Seen:
+                          sales: Offer winter tires
             """;
 
         // Act
         var error = Assert.Throws<FlowDefinitionException>(() => Flow.Build(FlowFile.Read(plan), [new FactKey<Advice>("Advice")]));
 
         // Assert
-        Assert.Contains(error.Errors, item => item.Line == 10 && item.Message.Contains("Advice.Tires"));
+        Assert.Contains(error.Errors, item => item.Line == 12 && item.Message.Contains("Advice.Tires"));
     }
 
     /// <summary>F22. The model adapter rejects a model record if deserialization loses a supplied field. No part of that answer is written.</summary>
@@ -329,7 +331,7 @@ public sealed class FileBindingRequirements
             Specialists: { stock: { How: Provide a price } }
             Facts:
               Reply: { By: stock }
-              Quote: { By: stock, Fields: [Price] }
+              Quote: { By: stock, Fields: { Price: {} } }
             """;
         var file = Flow.Build(FlowFile.Read(plan), [new FactKey<FixedQuote>("Quote")]);
         const string price = """{"Reply":"Available","Quote":{"Price":"100"}}""";

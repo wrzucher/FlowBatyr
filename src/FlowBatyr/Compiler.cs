@@ -195,7 +195,7 @@ internal sealed partial class Compiler(Type[] floors, IReadOnlyList<FactKey> bin
 
         if (fact.Fields.Count > 0 && fact.Options.Count > 0)
         {
-            Error(fact.Line, $"Use Options of a field on '{fact.Name}' with Fields.");
+            Error(fact.Line, $"Put Options under a field of '{fact.Name}'.");
         }
 
         if (fact.Value is not { } items)
@@ -278,7 +278,7 @@ internal sealed partial class Compiler(Type[] floors, IReadOnlyList<FactKey> bin
 
             if (string.IsNullOrWhiteSpace(item.Hint))
             {
-                Error(item.Line, $"Give option '{item.Code}' one When description.");
+                Error(item.Line, $"Give option '{item.Code}' a Hint.");
             }
 
             result.Add(new Option(item.Code, item.Hint, ReadCards(item.Seen, fields)));
@@ -362,7 +362,7 @@ internal sealed partial class Compiler(Type[] floors, IReadOnlyList<FactKey> bin
         if (properties.Any(p => p.CustomAttributes.Any(a => a.AttributeType.IsGenericType &&
             a.AttributeType.GetGenericTypeDefinition() == typeof(OneOfAttribute<>))))
         {
-            Error(fact.Line, $"'{fact.Name}' cannot use OneOf in a binding. Use Options of a field.");
+            Error(fact.Line, $"'{fact.Name}' cannot use OneOf in a binding. Put Options under the field.");
             return false;
         }
 

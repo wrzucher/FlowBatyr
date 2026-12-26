@@ -48,7 +48,7 @@ Plan:
     Attempts: 2
 ```
 
-[Plan file guide](docs/plan-files.md) · [Complete file](samples/Consultant/consultant.yaml) · [Russian test fixture](tests/FlowBatyr.Tests/Dealership.ru.yaml)
+[Plan file guide](docs/plan-files.md) · [Complete file](samples/Consultant/consultant.yaml) · [Typed fields example](tests/FlowBatyr.Tests/Dealership.yaml)
 
 - `Call` opens one desk. The same role may be called again.
 - `Together` runs independent calls and waits for every outcome. The desks share a live turn. A group has no synchronized snapshot. Its scoped dependencies must support concurrent use. Put dependent calls in successive groups.

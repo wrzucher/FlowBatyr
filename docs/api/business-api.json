@@ -1174,7 +1174,7 @@
       "node": {
         "id": "A:FlowBatyr.Files|T:FlowBatyr.Files.FlowFile",
         "name": "FlowFile",
-        "summary": "Reads English or Russian YAML into a portable flow definition.",
+        "summary": "Reads YAML with English keys into a portable flow definition.",
         "remarks": "",
         "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
       },
@@ -1217,8 +1217,17 @@
             },
             {
               "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.Unsupported_words_and_malformed_commands_are_reported_before_building",
-                "name": "Unsupported_words_and_malformed_commands_are_reported_before_building",
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.The_first_malformed_plan_command_reports_its_own_line(System.Int32,System.String)",
+                "name": "The_first_malformed_plan_command_reports_its_own_line",
+                "summary": "F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.Invalid_document_shapes_and_duplicate_names_report_the_source_line(System.String,System.Int32)",
+                "name": "Invalid_document_shapes_and_duplicate_names_report_the_source_line",
                 "summary": "F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
@@ -1584,9 +1593,9 @@
             },
             {
               "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_Russian_dealership_plan_uses_the_same_runner",
-                "name": "The_Russian_dealership_plan_uses_the_same_runner",
-                "summary": "F11. English and Russian plan words use the same runner and typed field bindings.",
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_dealership_plan_uses_typed_tire_options_and_an_explicit_reviewer",
+                "name": "The_dealership_plan_uses_typed_tire_options_and_an_explicit_reviewer",
+                "summary": "F11. English YAML keys describe named specialists, facts and typed fields with their own options.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
               }
@@ -1851,9 +1860,9 @@
             },
             {
               "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_Russian_dealership_plan_uses_the_same_runner",
-                "name": "The_Russian_dealership_plan_uses_the_same_runner",
-                "summary": "F11. English and Russian plan words use the same runner and typed field bindings.",
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_dealership_plan_uses_typed_tire_options_and_an_explicit_reviewer",
+                "name": "The_dealership_plan_uses_typed_tire_options_and_an_explicit_reviewer",
+                "summary": "F11. English YAML keys describe named specialists, facts and typed fields with their own options.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
               }

@@ -91,7 +91,7 @@ public sealed class FileRequirements
         Specialists: { sales: {} }
         Facts:
           Hours: { Value: "Open: 9 to 5", Lives: dealer, Seen: { sales: "{value}" } }
-          Note: { From: buyer, Accumulates: yes, Seen: { sales: "{value}" } }
+          Note: { From: buyer, Accumulates: true, Seen: { sales: "{value}" } }
           Reply: { By: sales }
         """;
 
@@ -103,7 +103,7 @@ public sealed class FileRequirements
         // Arrange
         var file = Flow.Build(FlowFile.Read("""
             Plan: [{ Call: warehouse }, { Call: sales }, { Call: manager }]
-            Specialists: { warehouse: {}, sales: { How: Give a quote, Model: dealer }, manager: {} }
+            Specialists: { warehouse: {}, sales: { How: Give a quote, Profile: dealer }, manager: {} }
             Facts:
               Availability: { By: warehouse, Seen: { sales: "Stock {value}" } }
               Reply: { By: sales }
@@ -142,8 +142,8 @@ public sealed class FileRequirements
                 Value: new
                 Seen: { sales: General }
                 Options:
-                  new: { When: Factory order, sales: Offer warranty }
-                  used: Stock car
+                  new: { Hint: Factory order, Seen: { sales: Offer warranty } }
+                  used: { Hint: Stock car }
               Cost: { Value: Private, Seen: { service: "{value}" } }
               Reply: { By: sales }
             """));
@@ -177,14 +177,14 @@ public sealed class FileRequirements
             Facts:
               PaintRequest:
                 From: buyer
-                Fields: [Color]
+                Fields: { Color: {} }
                 Seen: { sales: "Offer {Color}", manager: "Check: {sales}" }
               Route:
                 From: buyer
                 Seen: { manager: "Selected {value}: {sales}" }
                 Options:
-                  local: { When: Nearby, sales: Pickup }
-                  far: Remote
+                  local: { Hint: Nearby, Seen: { sales: Pickup } }
+                  far: { Hint: Remote }
             """);
         var file = Flow.Build(definition, [request]);
         using var services = Services().AddFlowBatyrAi().BuildServiceProvider();
@@ -217,11 +217,12 @@ public sealed class FileRequirements
             Plan: [{ Call: stock }]
             Specialists: { stock: { How: Choose stock } }
             Facts:
-              Status: { By: stock, Options: { yes: In stock, no: Sold } }
+              Status: { By: stock, Options: { "yes": { Hint: In stock }, "no": { Hint: Sold } } }
               Paint:
                 By: stock
-                Fields: [Color]
-                Options of Color: { blue: Ocean finish }
+                Fields:
+                  Color:
+                    Options: { blue: { Hint: Ocean finish } }
                 Seen: { stock: "{Color}" }
             """);
         var file = Flow.Build(definition, [new FactKey<Paint>("Paint")]);
@@ -258,11 +259,11 @@ public sealed class FileRequirements
             Facts:
               Helpers:
                 By: planner
-                Several: yes
+                Several: true
                 Options:
-                  stock: { When: Inventory, sales: Check availability }
-                  finance: { When: Credit, sales: Show terms }
-                  delivery: Shipping
+                  stock: { Hint: Inventory, Seen: { sales: Check availability } }
+                  finance: { Hint: Credit, Seen: { sales: Show terms } }
+                  delivery: { Hint: Shipping }
             """));
         var model = new Model("""{"Helpers":["stock","finance","stock"]}""");
         using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
@@ -290,7 +291,7 @@ public sealed class FileRequirements
             Specialists: { manager: { How: Check offer }, sales: {} }
             Facts:
               Decision: { By: manager }
-              Note: { By: manager, Optional: yes, Seen: { sales: "{value}" } }
+              Note: { By: manager, Optional: true, Seen: { sales: "{value}" } }
             """));
         var model = new Model(
             """{"Decision":"revise","Ntoe":"Add tax"}""",
@@ -356,7 +357,7 @@ public sealed class FileRequirements
             Specialists: { reviewer: { How: Check the quote }, sales: {} }
             Facts:
               Decision: { By: reviewer }
-              Correction: { By: reviewer, Optional: yes, Seen: { sales: "{value}" } }
+              Correction: { By: reviewer, Optional: true, Seen: { sales: "{value}" } }
               Offer: { By: sales }
             """;
 
@@ -388,13 +389,15 @@ public sealed class FileRequirements
     public void Tabs_are_invalid_indentation()
     {
         // Arrange
-        const string text = "Plan:\n\t- Decide: Car";
+        const string text = "Plan:\n\t- Call: sales";
 
         // Act
         var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(text));
 
         // Assert
-        Assert.Contains(error.Errors, problem => problem.Message.Contains("tab", StringComparison.OrdinalIgnoreCase));
+        var problem = Assert.Single(error.Errors);
+        Assert.Equal(2, problem.Line);
+        Assert.Contains("tab", problem.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.</summary>
@@ -422,7 +425,7 @@ public sealed class FileRequirements
         Facts:
           Price: { By: sales, Seen: { manager: "{value}" } }
           Tax: { By: manager }
-          Kind: { Value: van, Options: { car: Passenger } }
+          Kind: { Value: van, Options: { car: { Hint: Passenger } } }
           Memo: { By: missing, Lives: attic }
           Orphan: {}
           Unused: { From: supplier }
@@ -459,13 +462,13 @@ public sealed class FileRequirements
         Assert.True(await turn.IsOutdatedAsync(offer));
     }
 
-    /// <summary>F11. English and Russian plan words use the same runner and typed field bindings.</summary>
+    /// <summary>F11. English YAML keys describe named specialists, facts and typed fields with their own options.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.Build))]
-    public async Task The_Russian_dealership_plan_uses_the_same_runner()
+    public async Task The_dealership_plan_uses_typed_tire_options_and_an_explicit_reviewer()
     {
         // Arrange
-        using var stream = typeof(FileRequirements).Assembly.GetManifestResourceStream("FlowBatyr.Tests.Dealership.ru.yaml");
+        using var stream = typeof(FileRequirements).Assembly.GetManifestResourceStream("FlowBatyr.Tests.Dealership.yaml");
         using var reader = new StreamReader(stream!);
         var key = new FactKey<Advice>("Advice");
         var file = Flow.Build(FlowFile.Read(await reader.ReadToEndAsync(TestToken)), [key], typeof(Showroom));
@@ -486,6 +489,8 @@ public sealed class FileRequirements
         // Assert
         Assert.True(result.Settled);
         Assert.Equal(3, model.Calls.Count);
+        Assert.Contains("Winter tires needed", model.Calls[1].Messages.Last().Text);
+        Assert.Contains("Check winter", model.Calls[2].Messages.Last().Text);
         Assert.Equal("winter", Assert.IsType<Fact<Advice>>(result.Answer).Value?.Tires);
     }
 

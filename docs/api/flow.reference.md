@@ -67,7 +67,7 @@ Builds a plan from a definition with text or option facts.
 - F8. A model can supply several typed decisions in one answer, omitting optional decisions. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
-- F11. English and Russian plan words use the same runner and typed field bindings. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F11. English YAML keys describe named specialists, facts and typed fields with their own options. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F12. Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 
 <a id="type-flowbatyr-flow-build-ac7d0056"></a>
@@ -111,7 +111,7 @@ Builds a plan with typed keys for facts that declare fields.
 - F8. A model can supply several typed decisions in one answer, omitting optional decisions. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
-- F11. English and Russian plan words use the same runner and typed field bindings. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F11. English YAML keys describe named specialists, facts and typed fields with their own options. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 - F12. Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
 
 <a id="type-flowbatyr-flow-callasync-ee4cec5e"></a>

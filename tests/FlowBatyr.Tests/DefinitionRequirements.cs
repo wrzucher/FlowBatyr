@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ControlBatyr.Requirements;
 using FlowBatyr.Files;
 using FocusBatyr;
@@ -20,7 +21,7 @@ public sealed class DefinitionRequirements
             Plan: [{ Call: missing }]
             Specialists: { sales: {} }
             Facts:
-              Paint: { From: buyer, Fields: [Color], Seen: { sales: "{Shade}" } }
+              Paint: { From: buyer, Fields: { Color: {} }, Seen: { sales: "{Shade}" } }
             """;
 
         // Act
@@ -40,28 +41,59 @@ public sealed class DefinitionRequirements
     }
 
     /// <summary>F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.</summary>
-    [FactAttribute]
+    [Theory]
+    [InlineData(2, "Decide: Reply")]
+    [InlineData(3, "When: yes")]
+    [InlineData(4, "Require: yes")]
+    [InlineData(5, "Returns: 1")]
+    [InlineData(6, "Cal: sales")]
+    [InlineData(7, "Together: sales")]
+    [InlineData(8, "Attempts: many")]
+    [InlineData(2, "Call: sales, Line: 99")]
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
-    public void Unsupported_words_and_malformed_commands_are_reported_before_building()
+    public void The_first_malformed_plan_command_reports_its_own_line(int line, string command)
     {
         // Arrange
-        const string draft = """
-            Plan:
-              - Decide: Reply
-              - When: yes
-              - Require: yes
-              - Returns: 1
-              - Cal: sales
-              - Together: sales
-              - Attempts: many
-            """;
+        var prefix = string.Concat(Enumerable.Repeat("  - Call: sales\n", line - 2));
+        var draft = $"Plan:\n{prefix}  - {{ {command} }}";
 
         // Act
         var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(draft));
 
         // Assert
-        Assert.Equal(Enumerable.Range(2, 7), error.Errors.Select(e => e.Line).Distinct());
-        Assert.Contains(error.Errors, e => e.Line == 6 && e.Message.Contains("Did you mean 'Call'"));
+        Assert.Equal(line, Assert.Single(error.Errors).Line);
+    }
+
+    /// <summary>F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.</summary>
+    [Theory]
+    [InlineData("", 1)]
+    [InlineData("Plan: []\n---\nPlan: []", 2)]
+    [InlineData("Facts:\n  Price: { Value: null }", 2)]
+    [InlineData("Facts:\n  Price: { Value: [one, null] }", 2)]
+    [InlineData("Facts:\n  Price: { By: sales, By: sales }", 2)]
+    [InlineData("Specialists:\n  sales: { Model: dealer }", 2)]
+    [InlineData("Facts:\n  Advice:\n    Fields: [Tires]", 3)]
+    [InlineData("Facts:\n  Advice:\n    Options of Tires: {}", 3)]
+    [InlineData("Facts:\n  Season:\n    Options:\n      winter: Snow", 4)]
+    [InlineData("Facts:\n  Season:\n    Options:\n      winter: { When: Snow }", 4)]
+    [InlineData("Specialists:\n  sales: {}\n  sales: {}", 3)]
+    [InlineData("Facts:\n  Price: { Value: 100 }\n  Price: { Value: 200 }", 3)]
+    [InlineData("Facts:\n  Price: { Line: 99 }", 2)]
+    [InlineData("Plan:\n  - null", 2)]
+    [InlineData("Facts:\n  Price: null", 2)]
+    [InlineData("Facts:\n  Price:\n    Optional: sometimes", 3)]
+    [InlineData("Facts:\n  Price:\n    Value: { Amount: 100 }", 3)]
+    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    public void Invalid_document_shapes_and_duplicate_names_report_the_source_line(string yaml, int line)
+    {
+        // Arrange
+        var draft = yaml + "\n";
+
+        // Act
+        var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(draft));
+
+        // Assert
+        Assert.Equal(line, Assert.Single(error.Errors).Line);
     }
 
     /// <summary>F25. `Flow.Build` accepts a definition created in code. Application specialists can use initial values and projections without model services.</summary>
@@ -89,11 +121,15 @@ public sealed class DefinitionRequirements
             """;
 
         // Act
+        var json = JsonSerializer.Serialize(definition);
+        var restored = JsonSerializer.Deserialize<FlowDefinition>(json);
         var fromCode = await OfferAsync(definition);
+        var fromJson = await OfferAsync(Assert.IsType<FlowDefinition>(restored));
         var fromFile = await OfferAsync(FlowFile.Read(yaml));
 
         // Assert
         Assert.Equal("Price 100", fromCode.Value);
+        Assert.Equal(fromCode.Value, fromJson.Value);
         Assert.Equal(fromCode.Value, fromFile.Value);
     }
 
@@ -199,7 +235,7 @@ public sealed class DefinitionRequirements
             Plan: [{ Call: sales }]
             Specialists: { sales: {} }
             Facts:
-              Routes: { Value: [], Several: yes, Options: { local: Nearby }, Seen: { sales: "{value}" } }
+              Routes: { Value: [], Several: true, Options: { local: { Hint: Nearby } }, Seen: { sales: "{value}" } }
             """);
 
         // Act

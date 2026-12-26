@@ -1,6 +1,9 @@
+using YamlDotNet.Core;
+using YamlDotNet.Serialization;
+
 namespace FlowBatyr.Files;
 
-/// <summary>Reads English or Russian YAML into a portable flow definition.</summary>
+/// <summary>Reads YAML with English keys into a portable flow definition.</summary>
 public sealed class FlowFile
 {
     private FlowFile()
@@ -11,7 +14,26 @@ public sealed class FlowFile
     public static FlowDefinition Read(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return new Reader().Read(text).WithSource(text);
+        var reader = new DeserializerBuilder()
+            .WithDuplicateKeyChecking()
+            .WithEnforceNullability()
+            .WithTypeMapping<IReadOnlyList<string>, List<string>>()
+            .WithAttributeOverride<PlanCommand>(c => c.Line, new YamlIgnoreAttribute())
+            .Build();
+        using var input = new StringReader(text);
+        var scanner = new Scanner(input);
+        try
+        {
+            var document = reader.Deserialize<Document>(new Parser(scanner))
+                ?? throw new YamlException("Expected a flow document.");
+            return document.Definition().WithSource(text);
+        }
+        catch (YamlException error)
+        {
+            var position = error is SyntaxErrorException ? scanner.CurrentPosition : error.Start;
+            var message = error.InnerException?.Message ?? error.Message;
+            throw new FlowFileException([new FlowError((int)position.Line, message)]);
+        }
     }
 }
 

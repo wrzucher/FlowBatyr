@@ -1,6 +1,6 @@
 # FlowFile
 
-Reads English or Russian YAML into a portable flow definition.
+Reads YAML with English keys into a portable flow definition.
 
 [Library API](index.md) · [Reference](flowfile.reference.md)
 

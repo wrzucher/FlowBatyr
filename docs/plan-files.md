@@ -1,6 +1,6 @@
 # Running a plan file
 
-[Runnable example](../samples/Consultant/consultant.yaml) · [Russian fixture](../tests/FlowBatyr.Tests/Dealership.ru.yaml)
+[Runnable example](../samples/Consultant/consultant.yaml) · [Typed fields example](../tests/FlowBatyr.Tests/Dealership.yaml)
 
 The plan lists the specialists to call. Facts describe the material on each desk. The host supplies the model clients, programmatic specialists and one fresh Focus scope per turn.
 
@@ -33,7 +33,7 @@ Facts:
     Seen: { manager: "Review: {value}", sales: "Previous draft: {value}" }
 ```
 
-Register the named warehouse and finance specialists. Call `services.AddFlowBatyrAi()` and register a default chat client for the two roles with `How`. Use `Profile` beside `How` to request a named [profile](ai-profiles.md). The earlier `Model` spelling remains an alias for `Profile`. Supplying both is a duplicate key.
+Register the named warehouse and finance specialists. Call `services.AddFlowBatyrAi()` and register a default chat client for the two roles with `How`. Use `Profile` beside `How` to request a named [profile](ai-profiles.md).
 
 ```csharp
 var definition = FlowFile.Read(text);
@@ -93,9 +93,23 @@ var turn = await prepared.OpenAsync(root, new Showroom("shop"), new Turn("first"
 
 ## Typed decisions
 
-A model can supply several facts in one response. Mark an output `Optional: yes` to accept a missing or null value. `Several: yes` returns an array of option codes. A required array must have at least one entry.
+A model can supply several facts in one response. Mark an output `Optional: true` to accept a missing or null value. `Several: true` returns an array of option codes. A required array must have at least one entry.
 
-For `Fields: [Color, Finish]`, bind a C# key by name when building the definition. Match public property names exactly. Model output fields must be strings. Use `Options of Color: { blue: Ocean blue, red: Brick red }` to limit a field.
+Declare each field once. An empty mapping accepts any string. The following fragment restricts `Color` to two codes and leaves `Finish` open.
+
+```yaml
+Facts:
+  PaintChoice:
+    By: sales
+    Fields:
+      Color:
+        Options:
+          blue: { Hint: Ocean blue }
+          red: { Hint: Brick red }
+      Finish: {}
+```
+
+Bind a C# key by name at build time. Match public property names exactly. Model output fields must be strings.
 
 ```csharp
 var key = new FactKey<Paint>("PaintChoice");
@@ -108,12 +122,25 @@ public sealed record Paint(string Color, string Finish);
 
 Cards follow file order. Use `{value}` for a scalar, `{Color}` for a field and `{sales}` for the words sales sees on that same fact. If sales has no applicable card, a card quoting it is hidden too. Circular references are errors.
 
-An option can supply specific wording. For example, `stock: { When: Check availability, sales: "Confirm stock before quoting." }` describes that option and its display. `When` is an option hint. The plan has no conditional steps.
+On a whole fact, an option can also supply a card. `Hint` guides the specialist selecting the code. `Seen` controls the wording for each reader. Field options accept only a hint.
+
+```yaml
+Facts:
+  Route:
+    By: intake
+    Options:
+      stock:
+        Hint: Check availability
+        Seen: { sales: "Confirm stock before quoting." }
+      finance:
+        Hint: Discuss credit
+        Seen: { sales: "Explain payment terms." }
+```
 
 The journal records the model request, including displayed cards and their exact versions. To inspect a previous request, read the recorded messages from the application's `IAiJournal` implementation. Restrict access to source facts and internal notes.
 
 ## Fixing a file
 
-Use spaces for indentation. Quote text containing a colon followed by a space or use a YAML block starting with `|`. English and Russian format words can be mixed. Names and option codes are case-sensitive.
+Use spaces for indentation. Quote text containing a colon followed by a space or use a YAML block starting with `|`. Use English keys with the spelling and case shown above. Names, option codes and text may use any language.
 
-Each entry in `FlowFileException.Errors` gives a one-based line number and a message. Fix format errors first. A draft can load with missing specialists or invalid templates. `Flow.Build` reports these problems together in `FlowDefinitionException.Errors`. Each error identifies the affected declaration, card or command. Line zero means no source location is available. The audience `everyone` is reserved for shared cards.
+`FlowFile.Read` reports the first format error with a one-based line number in `FlowFileException.Errors`. Fix that error and read the file again. A draft can load with missing specialists or invalid templates. `Flow.Build` reports these problems together in `FlowDefinitionException.Errors`. Each error identifies the affected declaration, card or command. Line zero means no source location is available. The audience `everyone` is reserved for shared cards.

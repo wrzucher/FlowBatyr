@@ -96,7 +96,7 @@ Each test links a public member to one requirement using its identifier and exac
 - **F8.** A model can supply several typed decisions in one answer, omitting optional decisions.
 - **F9.** `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.
 - **F10.** Each file-based model decision cites the exact version of `PreparedFlow.Text` even if no cards were shown. Editing another copy cannot replace the original decision's references.
-- **F11.** English and Russian plan words use the same runner and typed field bindings.
+- **F11.** English YAML keys describe named specialists, facts and typed fields with their own options.
 - **F12.** Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards.
 - **F13.** `Fields` needs a compatible typed key when the plan is built. An absent or incompatible binding reports the fact name and line.
 - **F14.** `Flow.Build` rejects mixed commands, invalid review settings and a lead before the end of the plan.
