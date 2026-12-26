@@ -34,35 +34,48 @@ await app.RunAsync();
 
 static string RegisterProfiles(IServiceCollection services, IConfiguration config)
 {
-    if (config["AI:Provider"] == "Codex")
+    var codex = config["AI:Provider"] == "Codex";
+    var scripted = !codex && string.IsNullOrWhiteSpace(config["AI:Key"]);
+    var model = scripted ? "script" : config["AI:Model"] ?? (codex ? "gpt-5.6-luna" : null);
+    var revision = scripted ? "script-revision" : config["AI:RevisionModel"];
+    if (string.IsNullOrWhiteSpace(model))
     {
-        var executable = config["AI:Executable"] ?? "codex";
-        var selected = config["AI:Model"] ?? "gpt-5.6-luna";
-        SalesProfiles.Register(services, selected, config["AI:RevisionModel"], name => new CodexClient(executable, name));
-        return $"Codex · {selected}";
+        throw new InvalidOperationException("Set AI:Model when using AI:Key.");
     }
 
-    if (string.IsNullOrWhiteSpace(config["AI:Key"]))
+    var revisionId = string.IsNullOrWhiteSpace(revision) ? model : revision;
+    foreach (var name in new[] { model, revisionId }.Distinct(StringComparer.Ordinal))
     {
-        SalesProfiles.Register(services, "script", "script-revision", _ => new Script());
-        return "Scripted model";
+        if (codex)
+        {
+            var executable = config["AI:Executable"] ?? "codex";
+            services.AddKeyedSingleton<IChatClient>(name, (_, _) => new CodexClient(executable, name));
+        }
+        else if (scripted)
+        {
+            services.AddKeyedSingleton<IChatClient, Script>(name);
+        }
+        else
+        {
+            RegisterClient(services, config, name);
+        }
     }
 
-    var model = config["AI:Model"];
-    if (string.IsNullOrWhiteSpace(model) ||
-        !Uri.TryCreate(config["AI:Endpoint"], UriKind.Absolute, out var endpoint))
+    SalesProfiles.Register(services, model, revisionId);
+    return scripted ? "Scripted model" : codex ? $"Codex · {model}" : model;
+}
+
+static void RegisterClient(IServiceCollection services, IConfiguration config, string name)
+{
+    if (!Uri.TryCreate(config["AI:Endpoint"], UriKind.Absolute, out var endpoint))
     {
-        throw new InvalidOperationException("Set AI:Model and AI:Endpoint when using AI:Key.");
+        throw new InvalidOperationException("Set AI:Endpoint when using AI:Key.");
     }
 
     var credentials = new ApiKeyCredential(config["AI:Key"]!);
     var options = new OpenAIClientOptions { Endpoint = endpoint };
-    SalesProfiles.Register(
-        services,
-        model,
-        config["AI:RevisionModel"],
-        name => new OpenAI.Chat.ChatClient(name, credentials, options).AsIChatClient());
-    return model;
+    services.AddKeyedSingleton<IChatClient>(name, (_, _) =>
+        new OpenAI.Chat.ChatClient(name, credentials, options).AsIChatClient());
 }
 
 internal sealed class ConsoleJournal : IFlowJournal, IAiJournal

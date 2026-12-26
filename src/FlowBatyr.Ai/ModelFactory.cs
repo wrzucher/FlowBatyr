@@ -1,4 +1,5 @@
 using FocusBatyr;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FlowBatyr.Ai;
 
@@ -11,15 +12,13 @@ internal sealed class ModelFactory : IModelFactory
         IReadOnlyList<FactKey<string>> cards,
         bool reviewer,
         string source) =>
-        AiServices.Create(
-            services,
-            cards,
+        new AiSpecialist(
+            services.GetRequiredService<AiRunner>(),
+            new Presentation(cards),
             DefinitionAnswer.Instruction(role.How!, outputs),
             role.Profile,
             null,
-            inputs => reviewer
-                ? new StructuredAnswer<Review>(inputs, PreparedFlow.ReviewKey)
-                : new DefinitionAnswer(outputs),
+            reviewer ? new StructuredOutput<Review>(PreparedFlow.ReviewKey) : new DefinitionAnswer(outputs),
             PreparedFlow.TextFact,
             source);
 }

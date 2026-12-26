@@ -21,19 +21,8 @@ internal sealed class SalesProfiles(Scope turn, AiProfile standard, AiProfile re
         return standard;
     }
 
-    internal static void Register(
-        IServiceCollection services,
-        string model,
-        string? revisionModel,
-        Func<string, IChatClient> create)
+    internal static void Register(IServiceCollection services, string model, string revisionId)
     {
-        var revisionId = string.IsNullOrWhiteSpace(revisionModel) ? model : revisionModel;
-        services.AddKeyedSingleton<IChatClient>(model, (_, _) => create(model));
-        if (revisionId != model)
-        {
-            services.AddKeyedSingleton<IChatClient>(revisionId, (_, _) => create(revisionId));
-        }
-
         services.AddScoped<IAiProfileProvider>(provider => new SalesProfiles(
             provider.GetRequiredService<Scope>(),
             new AiProfile(provider.GetRequiredKeyedService<IChatClient>(model), model, "Default"),

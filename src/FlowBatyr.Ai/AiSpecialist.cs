@@ -9,9 +9,9 @@ internal sealed class AiSpecialist(
     string? instruction,
     string? profile,
     ChatOptions? options,
-    Func<IReadOnlyList<Fact>, IAnswer> createAnswer,
-    FactKey<string>? instructionSource,
-    string? expectedSource,
+    IAnswerSource output,
+    FactKey<string>? instructionSource = null,
+    string? expectedSource = null,
     int maxAttempts = 2) : ISpecialist
 {
     public async Task DecideAsync(Desk desk)
@@ -23,7 +23,7 @@ internal sealed class AiSpecialist(
         }
 
         var prompt = await presentation.OpenAsync(desk, instruction);
-        var answer = createAnswer(prompt.Cards.SelectMany(card => card.Sources).ToArray());
+        var answer = output.Prepare(prompt.Cards.SelectMany(card => card.Sources).ToArray());
         await runner.SendAsync(desk, prompt, answer, profile, options, maxAttempts);
     }
 }

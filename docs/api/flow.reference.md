@@ -142,7 +142,7 @@ Calls a keyed specialist once without running a plan.
 - S6. A second invalid answer fails the call with `AiAnswerException` and records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S7. `AddAiSpecialist<T>` treats a failed `IValidatableObject` rule of `T` as an invalid answer, so a rule over several properties reaches the model as a reason. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S8. `AddAiSpecialist` uses the `IChatClient` registered under the profile name by default. An absent name fails the call, and no other model is called. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
-- S9. `AddAiContent<T>` renders media from the typed display value of a selected card. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S9. `IAiContentSource.ToAiContent` supplies media from a typed projected card for direct requests and specialists without registering a renderer. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S10. Cancellation of the desk reaches the model call, and a late answer records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S11. An AI specialist never renders raw source fields or attaches media from a hidden card. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S12. `AddAiSpecialist<T>` ignores a field that `T` does not have. A missing required field is an invalid answer. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
@@ -155,6 +155,7 @@ Calls a keyed specialist once without running a plan.
 - C9. An optional `IFlowJournal` receives the start of each opened desk and its successful, failed or canceled call with the same desk ID as the caller. A call that opened no desk is not journaled.
 - C11. A direct call canceled before starting returns a canceled result with an empty desk ID and leaves imports open.
 - C10. After a call finishes, a retained desk cannot write more facts.
+- P19. `Flow.CallAsync` rejects a role bound to a child plan before opening a desk. — [Source](../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs)
 - P5. Calling a named specialist with a plan invokes only that role, without executing the plan. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - V1. An AI specialist opens the selected cards in order and takes only projected rows, including each displayed entry of a series.
 - V2. A selected raw fact with no projection fails the call before any request, without taking the fact.
@@ -190,7 +191,7 @@ Calls just one specialist using the given plan's bindings.
 - S6. A second invalid answer fails the call with `AiAnswerException` and records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S7. `AddAiSpecialist<T>` treats a failed `IValidatableObject` rule of `T` as an invalid answer, so a rule over several properties reaches the model as a reason. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S8. `AddAiSpecialist` uses the `IChatClient` registered under the profile name by default. An absent name fails the call, and no other model is called. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
-- S9. `AddAiContent<T>` renders media from the typed display value of a selected card. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
+- S9. `IAiContentSource.ToAiContent` supplies media from a typed projected card for direct requests and specialists without registering a renderer. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S10. Cancellation of the desk reaches the model call, and a late answer records nothing. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S11. An AI specialist never renders raw source fields or attaches media from a hidden card. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
 - S12. `AddAiSpecialist<T>` ignores a field that `T` does not have. A missing required field is an invalid answer. — [Source](../../tests/FlowBatyr.Tests/AiRequirements.cs)
@@ -203,6 +204,7 @@ Calls just one specialist using the given plan's bindings.
 - C9. An optional `IFlowJournal` receives the start of each opened desk and its successful, failed or canceled call with the same desk ID as the caller. A call that opened no desk is not journaled.
 - C11. A direct call canceled before starting returns a canceled result with an empty desk ID and leaves imports open.
 - C10. After a call finishes, a retained desk cannot write more facts.
+- P19. `Flow.CallAsync` rejects a role bound to a child plan before opening a desk. — [Source](../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs)
 - P5. Calling a named specialist with a plan invokes only that role, without executing the plan. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - V1. An AI specialist opens the selected cards in order and takes only projected rows, including each displayed entry of a series.
 - V2. A selected raw fact with no projection fails the call before any request, without taking the fact.
@@ -213,7 +215,7 @@ Calls just one specialist using the given plan's bindings.
 
 #### RunAsync
 
-Runs the groups in order and evaluates the final answer, if requested.
+Runs the groups in order, including child flows, and evaluates the final answer, if requested.
 
 [Source](../../src/FlowBatyr/Flow.cs)
 
@@ -249,6 +251,12 @@ Runs the groups in order and evaluates the final answer, if requested.
 - L5. Missing, null, repeated or unlinked reviews stop the plan without a retry. — [Source](../../tests/FlowBatyr.Tests/LeadRequirements.cs)
 - L6. A review of a replacement or of two different drafts cannot approve the original answer. — [Source](../../tests/FlowBatyr.Tests/LeadRequirements.cs)
 - L7. A failed or canceled reviewer cannot release an answer even after writing approval. — [Source](../../tests/FlowBatyr.Tests/LeadRequirements.cs)
+- P17. Before any desk opens, `Flow.RunAsync` checks the roles of the whole tree. It rejects reused child scopes, unused bindings, flows used as reviewers and child leads with a different answer key or type. — [Source](../../tests/FlowBatyr.Tests/NestedFileRequirements.cs)
+- P12. One `Flow.RunAsync` runs child plans called alone, in a group or as a lead, at any depth. The parent continues after the child plan is settled. — [Source](../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs)
+- P14. A child plan that does not settle stops its parent with the same state and the same `StoppedAt`. Its peers in a group finish first. — [Source](../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs)
+- P15. Canceling a child scope cancels its plan and stops the parent as canceled. — [Source](../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs)
+- P17. Before any desk opens, `Flow.RunAsync` checks the roles of the whole tree. It rejects reused child scopes, unused bindings, flows used as reviewers and child leads with a different answer key or type. — [Source](../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs)
+- P17. Before any desk opens, `Flow.RunAsync` checks the roles of the whole tree. It rejects reused child scopes, unused bindings, flows used as reviewers and child leads with a different answer key or type. — [Source](../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs)
 - P1. A plan calls each listed specialist in order, including repeats, without inferring extra calls from changed inputs. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P3. Failure in a group retains completed peers and prevents the next group from starting. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 

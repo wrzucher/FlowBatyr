@@ -10,7 +10,7 @@
 
 [Source](../../src/FlowBatyr.Ai/AiServices.cs)
 
-Registers model specialists and media on their desks.
+Registers model specialists and the runner.
 
 <a id="type-flowbatyr-ai-aiservices-addflowbatyrai"></a>
 
@@ -70,22 +70,5 @@ Asks for a text decision under the given key.
 | options | ChatOptions? |
 | cards | IReadOnlyList&lt;FactKey&gt;? |
 | maxAttempts | int |
-
-**Returns:** IServiceCollection
-
-<a id="type-flowbatyr-ai-aiservices-addaicontent"></a>
-
-#### AddAiContent&lt;T&gt;
-
-Renders a projected card of type T as model content.
-
-[Source](../../src/FlowBatyr.Ai/AiServices.cs)
-
-**Parameters**
-
-| Name | Type |
-| --- | --- |
-| services | IServiceCollection |
-| contents | Func&lt;T?, IEnumerable&lt;AIContent&gt;&gt; |
 
 **Returns:** IServiceCollection

@@ -35,10 +35,19 @@ Each test links a public member to one requirement using its identifier and exac
 - **L9.** `Call.ReviewOf` returns the verdict for a manual draft only when its exact version was reviewed successfully.
 - **C11.** A direct call canceled before starting returns a canceled result with an empty desk ID and leaves imports open.
 - **C12.** Journal records of a plan carry the run ID of its `FlowResult`. A direct call has no run ID.
-- **C13.** If `IFlowJournal.StartedAsync` fails, the specialist is not invoked and the call fails with that error.
+- **C13.** If `IFlowJournal.StartedAsync` fails, the specialist is not invoked. The call reports the error and stays canceled if the desk was canceled.
 - **C14.** If `IFlowJournal.RecordAsync` fails, the call keeps its written versions and both errors, and its plan releases no answer. A canceled call stays canceled.
 - **P9.** A parallel group cannot include the same role twice and a lead cannot review its own draft. Sequential calls may repeat a role.
 - **P10.** `FlowResult.StoppedAt` is the failed or canceled call, the lead without a usable answer or the reviewer without an approval. In a group it is the first call in plan order that matches the final state. It is null for a settled run and for cancellation between calls.
+- **P11.** `CasePlan.WithFlow` returns a copy in which a named role runs a child plan at its own scope. The original plan stays unchanged, and later edits of either plan do not reach the copy. A role already bound to a model or a flow is rejected.
+- **P12.** One `Flow.RunAsync` runs child plans called alone, in a group or as a lead, at any depth. The parent continues after the child plan is settled.
+- **P13.** Branches of a group advance independently. A blocked specialist in one branch does not hold back the next call of another branch.
+- **P14.** A child plan that does not settle stops its parent with the same state and the same `StoppedAt`. Its peers in a group finish first.
+- **P15.** Canceling a child scope cancels its plan and stops the parent as canceled.
+- **P16.** A lead that is a child plan supplies the exact version its plan admitted, even if a newer version exists. A parent reviewer checks that version and needs to see it on the parent scope.
+- **P17.** Before any desk opens, `Flow.RunAsync` checks the roles of the whole tree. It rejects reused child scopes, unused bindings, flows used as reviewers and child leads with a different answer key or type.
+- **P18.** Journal records of child calls share the run ID and list the enclosing flow names in `FlowPath`, outermost first. A child plan opens no desk and has no record of its own.
+- **P19.** `Flow.CallAsync` rejects a role bound to a child plan before opening a desk.
 
 ## V. Model displays
 
@@ -57,7 +66,7 @@ Each test links a public member to one requirement using its identifier and exac
 - **S6.** A second invalid answer fails the call with `AiAnswerException` and records nothing.
 - **S7.** `AddAiSpecialist<T>` treats a failed `IValidatableObject` rule of `T` as an invalid answer, so a rule over several properties reaches the model as a reason.
 - **S8.** `AddAiSpecialist` uses the `IChatClient` registered under the profile name by default. An absent name fails the call, and no other model is called.
-- **S9.** `AddAiContent<T>` renders media from the typed display value of a selected card.
+- **S9.** `IAiContentSource.ToAiContent` supplies media from a typed projected card for direct requests and specialists without registering a renderer.
 - **S10.** Cancellation of the desk reaches the model call, and a late answer records nothing.
 - **S11.** An AI specialist never renders raw source fields or attaches media from a hidden card.
 - **S12.** `AddAiSpecialist<T>` ignores a field that `T` does not have. A missing required field is an invalid answer.

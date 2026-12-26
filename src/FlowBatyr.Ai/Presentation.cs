@@ -5,7 +5,7 @@ namespace FlowBatyr.Ai;
 
 internal sealed record Prompt(IReadOnlyList<Card> Cards, List<ChatMessage> Messages);
 
-internal sealed class Presentation(IReadOnlyList<FactKey>? keys, Media[] media)
+internal sealed class Presentation(IReadOnlyList<FactKey>? keys)
 {
     internal async Task<Prompt> OpenAsync(Desk desk, string? instruction)
     {
@@ -63,7 +63,7 @@ internal sealed class Presentation(IReadOnlyList<FactKey>? keys, Media[] media)
         return result;
     }
 
-    private async Task<IReadOnlyList<Card>> OpenAsync(Desk desk, FactKey key)
+    private static async Task<IReadOnlyList<Card>> OpenAsync(Desk desk, FactKey key)
     {
         if (key is FactKey<string> text)
         {
@@ -75,12 +75,10 @@ internal sealed class Presentation(IReadOnlyList<FactKey>? keys, Media[] media)
             return await desk.OpenCardsAsync(content);
         }
 
-        var renderer = media.FirstOrDefault(source => source.Type == key.Type)
-            ?? throw new InvalidOperationException($"No content renderer for '{key.Name}'.");
-        return await renderer.OpenAsync(desk, key.Name);
+        return await Media.For(key.Type, key.Name).OpenAsync(desk, key.Name);
     }
 
-    private void Render(Card card, List<AIContent> contents)
+    private static void Render(Card card, List<AIContent> contents)
     {
         if (card is Card<string> text)
         {
@@ -92,42 +90,37 @@ internal sealed class Presentation(IReadOnlyList<FactKey>? keys, Media[] media)
         {
             contents.Add(content.Value);
         }
-
-        var supported = card is Card<string> or Card<AIContent>;
-        foreach (var source in media)
+        else
         {
-            if (source.Render(card) is { } rendered)
-            {
-                supported = true;
-                contents.AddRange(rendered);
-            }
-        }
-
-        if (!supported)
-        {
-            throw new InvalidOperationException($"No content renderer for '{card.Name}'.");
+            var type = card.GetType().GenericTypeArguments[0];
+            contents.AddRange(Media.For(type, card.Name).Render(card));
         }
     }
-}
 
-internal abstract class Media
-{
-    internal abstract Type Type
+    // The desk can mix unrelated Card<T> types. Recover T only at this boundary.
+    private abstract class Media
     {
-        get;
+        internal static Media For(Type type, string name)
+        {
+            if (!typeof(IAiContentSource).IsAssignableFrom(type))
+            {
+                throw new InvalidOperationException($"'{name}' needs a projected value implementing IAiContentSource.");
+            }
+
+            return (Media)Activator.CreateInstance(typeof(Media<>).MakeGenericType(type))!;
+        }
+
+        internal abstract Task<IReadOnlyList<Card>> OpenAsync(Desk desk, string name);
+
+        internal abstract IReadOnlyList<AIContent> Render(Card card);
     }
 
-    internal abstract Task<IReadOnlyList<Card>> OpenAsync(Desk desk, string name);
+    private sealed class Media<T> : Media
+        where T : IAiContentSource
+    {
+        internal override async Task<IReadOnlyList<Card>> OpenAsync(Desk desk, string name) =>
+            await desk.OpenCardsAsync(new FactKey<T>(name));
 
-    internal abstract IEnumerable<AIContent>? Render(Card card);
-}
-
-internal sealed class Media<T>(Func<T, IEnumerable<AIContent>> contents) : Media
-{
-    internal override Type Type => typeof(T);
-
-    internal override async Task<IReadOnlyList<Card>> OpenAsync(Desk desk, string name) =>
-        await desk.OpenCardsAsync(new FactKey<T>(name));
-
-    internal override IEnumerable<AIContent>? Render(Card card) => card is Card<T> typed ? contents(typed.Value) : null;
+        internal override IReadOnlyList<AIContent> Render(Card card) => ((Card<T>)card).Value.ToAiContent();
+    }
 }

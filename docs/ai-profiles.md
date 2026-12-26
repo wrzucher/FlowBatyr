@@ -20,7 +20,16 @@ public sealed record Offer(string Car, int Price);
 | `ai.AskAsync<Offer>(desk, [question, stock])` | Opens the named cards in order, loading their deferred sources. A raw fact fails before sending. |
 | `ai.AskAsync<Offer>(desk, [])` | No cards. A direct request fails before selection. |
 
-A direct call needs at least one rendered card. Register a renderer with `AddAiContent<T>` for a custom projected type and resolve the runner through DI. A missing renderer fails before selection.
+A direct call needs at least one rendered card. For a custom display type, implement `IAiContentSource` on the projected value. The same conversion works for direct requests and specialists. An unsupported type fails before selection.
+
+```csharp
+public sealed record VoiceNote(string Caption, DataContent Audio) : IAiContentSource
+{
+    public IReadOnlyList<AIContent> ToAiContent() => [new TextContent(Caption), Audio];
+}
+```
+
+Project a `VoiceNote` onto the desk using a `FactKey<VoiceNote>`. Only the selected projection supplies model content. The source fact needs no AI dependency. Plain string and `AIContent` cards still work directly.
 
 A direct call defaults to one attempt. Set `maxAttempts: 2` for one correction of invalid output. A registered specialist defaults to two attempts. Set `maxAttempts: 1` in `AddAiSpecialist` to disable correction. A transport, selection or write failure stops the call. The attempt limit applies to calls to `IChatClient`. The client controls any transport-level retries.
 

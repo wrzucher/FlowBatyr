@@ -34,7 +34,7 @@ Records the call before the specialist is invoked. A failure prevents the invoca
 
 **Requirements**
 
-- C13. If `IFlowJournal.StartedAsync` fails, the specialist is not invoked and the call fails with that error. — [Source](../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs)
+- C13. If `IFlowJournal.StartedAsync` fails, the specialist is not invoked. The call reports the error and stays canceled if the desk was canceled. — [Source](../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs)
 
 <a id="type-flowbatyr-iflowjournal-recordasync"></a>
 
@@ -68,8 +68,9 @@ An opened desk. The desk ID links it to the finished call. The run ID is null fo
 
 #### Data
 
-| Name | Type |
-| --- | --- |
-| RunId | Guid? |
-| Desk | Guid |
-| Who | string |
+| Name | Type | Description |
+| --- | --- | --- |
+| RunId | Guid? |  |
+| Desk | Guid |  |
+| Who | string |  |
+| FlowPath | IReadOnlyList&lt;string&gt; | Names of the enclosing child flows, outermost first. Empty for the main plan and direct calls. |

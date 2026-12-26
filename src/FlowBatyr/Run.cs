@@ -2,109 +2,87 @@ using FocusBatyr;
 
 namespace FlowBatyr;
 
+/// <summary>Moves every plan of one run from a single loop. Only specialists work outside it.</summary>
 internal sealed class Run(Flow flow, Scope turn, CasePlan plan, CancellationToken ct)
 {
     private readonly Guid id = Guid.NewGuid();
-
-    private bool Canceled => ct.IsCancellationRequested || turn.Token.IsCancellationRequested;
+    private readonly Queue<Branch> ready = new();
+    private readonly List<Task<Arrival>> working = [];
 
     internal async Task<FlowResult> ExecuteAsync()
     {
-        foreach (var group in plan.Groups)
+        var main = new Branch(plan, turn, [], null, ct);
+        ready.Enqueue(main);
+        while (main.Result is null)
         {
-            if (Canceled)
+            if (ready.TryDequeue(out var branch))
             {
-                return Finish(FlowState.Canceled);
+                Move(branch);
             }
-
-            var calls = await GroupAsync(group);
-            var stopped = calls.FirstOrDefault(call => call.State == CallState.Canceled && call.Desk != Guid.Empty)
-                ?? calls.FirstOrDefault(call => call.State == CallState.Failed);
-            if (stopped is not null)
+            else
             {
-                return Stop(stopped);
+                var arrival = await NextArrivalAsync();
+                Deliver(arrival.Seat, Outcome.Of(arrival.Call));
             }
         }
 
-        return plan.Final is { } lead ? await LeadAsync(lead) : Finish(FlowState.Settled);
+        return new FlowResult(id, main.Result.State, main.Result.Answer, main.Result.StoppedAt);
     }
 
-    private async Task<Call[]> GroupAsync(IReadOnlyList<string> group)
+    private void Move(Branch branch)
     {
-        if (group.Count == 1)
+        var seats = branch.Advance();
+        var parallel = seats.Count > 1 || working.Count > 0 || ready.Count > 0;
+        foreach (var seat in seats)
         {
-            return [await InvokeAsync(group[0])];
+            Fill(seat, parallel);
         }
 
-        // A synchronous specialist cannot keep its peers from starting.
-        return await Task.WhenAll(group.Select(who => Task.Run(() => InvokeAsync(who))));
+        if (branch is { Result: { } result, Parent: { } parent })
+        {
+            Deliver(parent, result);
+        }
     }
 
-    private async Task<FlowResult> LeadAsync(CasePlan.LeadCall lead)
+    private void Fill(Seat seat, bool parallel)
     {
-        var result = await AttemptAsync(lead);
-        for (var attempt = 1; attempt < lead.Attempts && result.State == FlowState.Rejected; attempt++)
+        var branch = seat.Branch;
+        if (branch.Plan.FlowOf(seat.Who) is { } child)
         {
-            result = await AttemptAsync(lead);
+            ready.Enqueue(new Branch(child.Plan, child.Scope, branch.Path.Add(seat.Who), seat, ct));
+            return;
         }
 
-        return result;
+        // A synchronous specialist must not stop the loop or its peers.
+        working.Add(parallel ? Task.Run(() => CallAsync(seat)) : CallAsync(seat));
     }
 
-    private async Task<FlowResult> AttemptAsync(CasePlan.LeadCall lead)
+    private void Deliver(Seat seat, Outcome outcome)
     {
-        if (Canceled)
+        if (seat.Branch.Accept(seat, outcome))
         {
-            return Finish(FlowState.Canceled);
+            ready.Enqueue(seat.Branch);
         }
-
-        var author = await InvokeAsync(lead.Who);
-        if (author.State != CallState.Completed)
-        {
-            return Stop(author);
-        }
-
-        if (Canceled)
-        {
-            return Finish(FlowState.Canceled);
-        }
-
-        var draft = lead.Answer(author);
-        if (draft is null)
-        {
-            return Finish(FlowState.NoAnswer, stoppedAt: author);
-        }
-
-        return lead.Reviewer is { } reviewer
-            ? await ReviewAsync(reviewer, draft)
-            : Finish(FlowState.Settled, draft);
     }
 
-    private async Task<FlowResult> ReviewAsync(string who, Fact draft)
+    private async Task<Arrival> CallAsync(Seat seat)
     {
-        var reviewer = await InvokeAsync(who);
-        if (reviewer.State != CallState.Completed)
-        {
-            return Stop(reviewer);
-        }
-
-        return reviewer.ReviewOf(draft) switch
-        {
-            null => Finish(FlowState.Unverified, stoppedAt: reviewer),
-            { Approved: true } => Finish(FlowState.Settled, draft),
-            _ => Finish(FlowState.Rejected, stoppedAt: reviewer)
-        };
+        var branch = seat.Branch;
+        return new Arrival(seat, await flow.InvokeAsync(branch.Scope, branch.Plan, seat.Who, id, branch.Path, ct));
     }
 
-    private Task<Call> InvokeAsync(string who) => flow.InvokeAsync(turn, plan, who, id, ct);
+    private async Task<Arrival> NextArrivalAsync()
+    {
+        var finished = working.Count == 1 ? working[0] : await Task.WhenAny(working);
+        if (working.Count > 1 && finished.IsFaulted)
+        {
+            // Let the other desks close before the error leaves the run.
+            await Task.WhenAll(working);
+        }
 
-    private FlowResult Stop(Call call) =>
-        Finish(
-            call.State == CallState.Canceled ? FlowState.Canceled : FlowState.Failed,
-            stoppedAt: call.Desk == Guid.Empty ? null : call);
+        working.Remove(finished);
+        return await finished;
+    }
 
-    private FlowResult Finish(FlowState state, Fact? answer = null, Call? stoppedAt = null) =>
-        Canceled
-            ? new FlowResult(id, FlowState.Canceled, null, stoppedAt?.State == CallState.Canceled ? stoppedAt : null)
-            : new FlowResult(id, state, answer, stoppedAt);
+    private sealed record Arrival(Seat Seat, Call Call);
 }

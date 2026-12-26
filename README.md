@@ -104,9 +104,18 @@ if (result.Answer is Fact<string> { Value: { } text } accepted)
 
 A host can plan dynamically using `flow.CallAsync(turn, "inventory", ct)` or `flow.CallAsync(turn, prepared.Plan, "supervisor", ct)`. The second form uses the prepared plan's bindings for a single call. After a manual edit, use `call.ReviewOf(editedDraft)` to verify that exact version. Release only an admitted answer. The internal turn contains earlier drafts and feedback. Keep the buyer's delivery channel separate from that desk.
 
+### Nested plans
+
+```csharp
+var plan = office.Plan.WithFlow("consultation", sales, consultation.Plan);
+var result = await flow.RunAsync(turn, plan, ct);
+```
+
+The engine puts a child plan on the same queue as its parent. A single dispatcher advances the plans and waits for the child to finish before continuing the parent. Each specialist still has one desk. `FlowPath` records the enclosing role names under one run ID. See [calling another flow](docs/plan-files.md#calling-another-flow) for the C# and YAML setup.
+
 ## Cards, choices and diagnostics
 
-`Seen` maps a role to its presentation. File templates become named Focus projections. The model receives selected presentations in file order. Facts with `Fields` need a compatible typed key supplied to `Flow.Build`. Scalar decisions use strings, and multiple options use string arrays. Register a C# model role with `AddAiSpecialist<T>` for a structured result. Use `[Put]` for separate typed outputs.
+`Seen` maps a role to its presentation. File templates become named Focus projections. A multimedia display value can [implement `IAiContentSource`](docs/ai-profiles.md) to supply its own content without registering a conversion function. The model receives selected presentations in file order. Facts with `Fields` need a compatible typed key supplied to `Flow.Build`. Scalar decisions use strings, and multiple options use string arrays. Register a C# model role with `AddAiSpecialist<T>` for a structured result. Use `[Put]` for separate typed outputs.
 
 For `[OneOf]`, the complete allowed list comes from the source version of a shown card. If a role may choose only three items from a larger list, supply a fact containing those three. A model may correct one invalid response. A write failure leaves earlier successful writes visible in the call.
 

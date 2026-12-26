@@ -11,19 +11,12 @@ public sealed class AiRunner
 {
     private readonly IAiProfileProvider profiles;
     private readonly IAiJournal? journal;
-    private readonly Media[] media;
 
     /// <summary>Creates a runner for direct requests using the supplied profile provider.</summary>
     public AiRunner(IAiProfileProvider profiles, IAiJournal? journal = null)
-        : this(profiles, journal, [])
-    {
-    }
-
-    internal AiRunner(IAiProfileProvider profiles, IAiJournal? journal, Media[] media)
     {
         this.profiles = profiles;
         this.journal = journal;
-        this.media = media;
     }
 
     /// <summary>Returns a validated structured reply without writing facts, even for properties marked with Put.</summary>
@@ -57,7 +50,7 @@ public sealed class AiRunner
 
     private async Task<Prompt> QuestionAsync(Desk desk, IReadOnlyList<FactKey>? cards)
     {
-        var prompt = await new Presentation(cards, media).OpenAsync(desk, null);
+        var prompt = await new Presentation(cards).OpenAsync(desk, null);
         if (prompt.Cards.Count == 0)
         {
             throw new InvalidOperationException("A direct request needs a projected question or other visible content.");

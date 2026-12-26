@@ -33,8 +33,20 @@ internal interface IReply<T>
     Task SaveAsync(Desk desk, T value, List<Fact> written) => Task.CompletedTask;
 }
 
-internal interface IAnswer : IReply<IReadOnlyList<Decision>>
+internal interface IAnswerSource
 {
+    IAnswer Prepare(IReadOnlyList<Fact> facts);
+}
+
+internal sealed class StructuredOutput<T>(FactKey<T>? key = null) : IAnswerSource
+{
+    public IAnswer Prepare(IReadOnlyList<Fact> facts) => new StructuredAnswer<T>(facts, key);
+}
+
+internal interface IAnswer : IReply<IReadOnlyList<Decision>>, IAnswerSource
+{
+    IAnswer IAnswerSource.Prepare(IReadOnlyList<Fact> facts) => this;
+
     async Task IReply<IReadOnlyList<Decision>>.SaveAsync(Desk desk, IReadOnlyList<Decision> value, List<Fact> written)
     {
         foreach (var decision in value)

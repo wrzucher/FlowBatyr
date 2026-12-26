@@ -16,7 +16,7 @@ Calls specialists at individual desks and executes explicit plans.
 
 - [CallAsync](flow.reference.md#type-flowbatyr-flow-callasync-4a51ee0b) — Calls just one specialist using the given plan's bindings.
 
-- [RunAsync](flow.reference.md#type-flowbatyr-flow-runasync) — Runs the groups in order and evaluates the final answer, if requested.
+- [RunAsync](flow.reference.md#type-flowbatyr-flow-runasync) — Runs the groups in order, including child flows, and evaluates the final answer, if requested.
 
 ## Models
 

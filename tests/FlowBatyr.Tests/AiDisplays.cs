@@ -8,7 +8,7 @@ internal static class AiDisplays
     internal static readonly FactKey<Request> Input = new(nameof(Request));
     internal static readonly FactKey<string> Inquiry = new();
     internal static readonly FactKey<string> Options = new();
-    internal static readonly FactKey<Request> Voice = new();
+    internal static readonly FactKey<VoiceNote> Voice = new();
     internal static readonly FactKey<string> Rule = new();
     internal static readonly FactKey<string> History = new();
 

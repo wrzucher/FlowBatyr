@@ -80,6 +80,44 @@ Build once and call `prepared.OpenAsync(turn)` on each fresh turn. Opening impor
 - A reviewer must see the answer through `Seen`. A model reviewer returns a typed `Review` with `approved` and `comment`. A rejection gives the lead feedback. The limit includes the first draft. Make the draft visible to its author for revision. The application releases only `result.Answer`.
 - For dynamic routing, let the host choose calls with `flow.CallAsync(turn, prepared.Plan, who, ct)`. A changed fact never calls another specialist on its own.
 
+## Calling another flow
+
+Use ordinary role names in the parent file. Here the host binds both names to plans for this turn. A role with `How` already has a model binding.
+
+```yaml
+Specialists: { memory: {}, consultation: {} }
+Facts: { Response: { By: consultation } }
+Plan:
+  - Call: memory
+  - Lead: consultation
+    Answer: Response
+```
+
+Prepare each file on a separate floor before opening any desk. Each floor owns its definition and projections. The example assumes that `turn` is an open `Turn` floor and the three definitions are already built.
+
+```csharp
+var notes = turn.Open(new Work("notes"));
+var sales = turn.Open(new Work("sales"));
+await office.OpenAsync(turn);
+await memory.OpenAsync(notes);
+await consultation.OpenAsync(sales);
+
+var plan = office.Plan
+    .WithFlow("memory", notes, memory.Plan)
+    .WithFlow("consultation", sales, consultation.Plan);
+
+var result = await flow.RunAsync(turn, plan, ct);
+
+sealed record Work(string Key) : IFloor<Turn>;
+```
+
+`WithFlow` returns a plan copy bound to these specific scopes. Build that copy for each turn. Give each binding its own descendant scope of the same turn. The engine rejects reused scopes. Focus does not expose the parent of a scope, so the host must ensure all floors belong to the turn. A programmatic plan can bind names in exactly the same way. The [three-file test](../tests/FlowBatyr.Tests/NestedFileRequirements.cs) shows the complete definitions.
+
+- In the memory file, `Brief: { By: summarize, Lives: turn }` writes a shared version. In the consultation file, `Brief: { From: memory, Seen: { seller: "{value}" } }` displays that version. A `From` label describes a source. It neither invokes a plan nor requires an input. A specialist can explicitly read a key with a deferred loader.
+- The dispatcher queues a child at `Call`, `Together` or `Lead`. The parent resumes after success. A parallel group waits for all its branches, including when one fails. The journal uses one `RunId` and identifies each real desk by its `FlowPath` and desk ID. Direct `CallAsync` and reviewers accept specialists only.
+- An enclosing lead returns the exact answer admitted by its child. Both leads must agree on the key and type. Keep drafts on the child floor and review them there for privacy. A parent reviewer needs access to the draft, so sharing that draft exposes it before approval. Always deliver only the admitted `result.Answer`. A stopped child blocks subsequent groups and releases no answer.
+- When a parent reviewer requests another attempt, the child starts again at its first group on its prepared scope. Feedback cards belong to the reviewing plan. For automatic feedback to the author, put that reviewer in the child plan. To pass an outer comment into another plan, publish a separate fact that the intended author can see.
+
 ## Preparing facts
 
 Choose one source per fact. `By` names a specialist, `From` names an application source and `Value` supplies a constant. `Accumulates` keeps successive writes as distinct versions. Import existing versions on their home floors before the first desk opens. The host chooses which previous messages and summaries to import.

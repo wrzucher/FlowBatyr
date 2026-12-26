@@ -232,7 +232,7 @@ public sealed class AiRequirements
         Assert.Null(await turn.GetAsync(Sales.Note));
     }
 
-    /// <summary>S9. `AddAiContent&lt;T&gt;` renders media from the typed display value of a selected card.</summary>
+    /// <summary>S9. `IAiContentSource.ToAiContent` supplies media from a typed projected card for direct requests and specialists without registering a renderer.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.CallAsync))]
     public async Task The_buyers_audio_travels_with_its_card()
@@ -241,11 +241,12 @@ public sealed class AiRequirements
         var audio = new DataContent(new byte[] { 1, 2, 3 }, "audio/wav");
         var model = new Model("""{"text":"Heard"}""");
         using var services = Services().AddSingleton<IChatClient>(model).AddAiSpecialist(Writer, Sales.Reply, cards: [Voice])
-            .AddAiContent<Request>(value => [new TextContent(value.Text), audio]).BuildServiceProvider();
+            .BuildServiceProvider();
         var turn = services.OpenForAi();
         turn.Project(Writer, Voice, Rule, async (_, view) =>
         {
-            view.Show((await view.ReadAsync(Input))!.Value!);
+            var note = (await view.ReadAsync(Input))!.Value!;
+            view.Show(new VoiceNote(note.Text, audio));
         });
         await turn.Desk(Customer).PutAsync(new Request("Voice note"));
 
@@ -299,7 +300,6 @@ public sealed class AiRequirements
         // Arrange
         var model = new Model("""{"text":"Ready"}""");
         using var services = Services().AddSingleton<IChatClient>(model)
-            .AddAiContent<Request>(_ => [new TextContent("Hidden attachment")])
             .AddAiSpecialist(Writer, Sales.Reply, cards: [History, Voice]).BuildServiceProvider();
         var turn = services.OpenForAi();
         turn.Project(Writer, Voice, Rule, (_, _) => Task.CompletedTask);

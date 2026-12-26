@@ -12,4 +12,8 @@ public interface IFlowJournal
 }
 
 /// <summary>An opened desk. The desk ID links it to the finished call. The run ID is null for a direct call.</summary>
-public sealed record CallStart(Guid? RunId, Guid Desk, string Who);
+public sealed record CallStart(Guid? RunId, Guid Desk, string Who)
+{
+    /// <summary>Names of the enclosing child flows, outermost first. Empty for the main plan and direct calls.</summary>
+    public IReadOnlyList<string> FlowPath { get; init; } = [];
+}

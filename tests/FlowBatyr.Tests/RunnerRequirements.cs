@@ -69,20 +69,20 @@ public sealed class RunnerRequirements
         var profiles = new Profiles(model);
         var audio = new DataContent(new byte[] { 1, 2, 3 }, "audio/wav");
         using var services = new ServiceCollection().AddFocusBatyr().AddFlowBatyrAi()
-            .AddSingleton<IAiProfileProvider>(profiles)
-            .AddAiContent<Request>(_ => [audio]).BuildServiceProvider();
+            .AddSingleton<IAiProfileProvider>(profiles).BuildServiceProvider();
+        var voiceNote = new FactKey<VoiceNote>("VoiceNote");
         var turn = services.GetRequiredService<Scope>();
-        turn.Project(Writer, Voice, Rule, (text, view) =>
+        turn.Project(Writer, voiceNote, Rule, (text, view) =>
         {
-            view.Show(new Request(text));
+            view.Show(new VoiceNote(text, audio));
             return Task.CompletedTask;
         });
         await turn.Desk(Customer).PutAsync(Rule, "Play the request.");
-        var desk = turn.Desk(Writer, Rule, Voice);
+        var desk = turn.Desk(Writer, Rule, voiceNote);
         var runner = services.GetRequiredService<AiRunner>();
 
         // Act
-        var answer = await runner.AskAsync(desk, [Voice], profile: "voice");
+        var answer = await runner.AskAsync(desk, [voiceNote], profile: "voice");
 
         // Assert
         Assert.Equal("A van is available.", answer);
@@ -91,6 +91,36 @@ public sealed class RunnerRequirements
         Assert.Null(call.Options?.ResponseFormat);
         Assert.Contains(audio, call.Messages.SelectMany(message => message.Contents));
         Assert.Empty(desk.Written);
+    }
+
+    /// <summary>S9. `IAiContentSource.ToAiContent` supplies media from a typed projected card for direct requests and specialists without registering a renderer.</summary>
+    [FactAttribute]
+    [Requirement<AiRunner>(nameof(AiRunner.AskAsync))]
+    public async Task A_standalone_runner_renders_the_projected_value_without_an_explicit_key()
+    {
+        // Arrange
+        var model = new Model("Received");
+        var runner = new AiRunner(new Profiles(model));
+        using var services = new ServiceCollection().AddFocusBatyr().BuildServiceProvider();
+        var turn = services.GetRequiredService<Scope>();
+        var note = new FactKey<VoiceNote>("Memo");
+        var audio = new DataContent(new byte[] { 1, 2, 3 }, "audio/wav");
+        turn.Project(Writer, note, Rule, (text, view) =>
+        {
+            view.Show(new VoiceNote(text, audio));
+            return Task.CompletedTask;
+        });
+        var version = await turn.Desk(Customer).PutAsync(Rule, "Voice caption");
+        var desk = turn.Desk(Writer, Rule, note);
+
+        // Act
+        await runner.AskAsync(desk);
+
+        // Assert
+        var message = Assert.Single(Assert.Single(model.Calls).Messages);
+        Assert.Equal("Voice caption", Assert.IsType<TextContent>(message.Contents[0]).Text);
+        Assert.Same(audio, message.Contents[1]);
+        Assert.Equal(version.Ref, Assert.Single(desk.Taken));
     }
 
     private static void CheckVoiceProfile(AiRequest request)

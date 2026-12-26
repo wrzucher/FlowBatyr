@@ -18,15 +18,20 @@ The desk ID is empty if no desk was opened. The run ID is null for a direct call
 
 #### Data
 
-| Name | Type |
-| --- | --- |
-| Desk | Guid |
-| Who | string |
-| State | [CallState](#type-flowbatyr-callstate) |
-| Taken | IReadOnlyList&lt;[FactRef](#type-focusbatyr-factref)&gt; |
-| Written | IReadOnlyList&lt;Fact&gt; |
-| Error | Exception? |
-| RunId | Guid? |
+| Name | Type | Description |
+| --- | --- | --- |
+| Desk | Guid |  |
+| Who | string |  |
+| State | [CallState](#type-flowbatyr-callstate) |  |
+| Taken | IReadOnlyList&lt;[FactRef](#type-focusbatyr-factref)&gt; |  |
+| Written | IReadOnlyList&lt;Fact&gt; |  |
+| Error | Exception? |  |
+| RunId | Guid? |  |
+| FlowPath | IReadOnlyList&lt;string&gt; | Names of the enclosing child flows, outermost first. Empty for the main plan and direct calls. |
+
+**Requirements for `FlowPath`**
+
+- P18. Journal records of child calls share the run ID and list the enclosing flow names in `FlowPath`, outermost first. A child plan opens no desk and has no record of its own. — [Source](../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs)
 
 <a id="type-flowbatyr-call-reviewof"></a>
 

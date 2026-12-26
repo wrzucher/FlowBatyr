@@ -14,4 +14,6 @@ An ordered list of specialist groups with an optional final lead.
 
 - [Lead&lt;T&gt;](caseplan.reference.md#type-flowbatyr-caseplan-lead-968b085d) — Ends the plan with a reviewed answer. Attempts include the first draft.
 
+- [WithFlow](caseplan.reference.md#type-flowbatyr-caseplan-withflow) — Returns a copy of this plan for one turn. The named role runs the child plan at the child scope.
+
 - [CasePlan](caseplan.reference.md#type-flowbatyr-caseplan-ctor)

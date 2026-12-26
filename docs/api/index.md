@@ -6,7 +6,9 @@
 
 - [AiRunner](airunner.md) — Asks a model using projected cards from an existing desk.
 
-- [AiServices](aiservices.md) — Registers model specialists and media on their desks.
+- [AiServices](aiservices.md) — Registers model specialists and the runner.
+
+- [IAiContentSource](iaicontentsource.md) — A projected value that supplies its own content for a model request.
 
 - [IAiJournal](iaijournal.md) — Receives one record for each model attempt.
 

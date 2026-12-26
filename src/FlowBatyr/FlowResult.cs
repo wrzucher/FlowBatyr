@@ -26,6 +26,9 @@ public sealed record Call(
     Exception? Error = null,
     Guid? RunId = null)
 {
+    /// <summary>Names of the enclosing child flows, outermost first. Empty for the main plan and direct calls.</summary>
+    public IReadOnlyList<string> FlowPath { get; init; } = [];
+
     /// <summary>Returns the single review of this exact draft from a successful call, or null.</summary>
     public Review? ReviewOf(Fact draft)
     {

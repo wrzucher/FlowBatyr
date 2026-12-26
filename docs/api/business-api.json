@@ -174,6 +174,15 @@
             },
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.A_standalone_runner_renders_the_projected_value_without_an_explicit_key",
+                "name": "A_standalone_runner_renders_the_projected_value_without_an_explicit_key",
+                "summary": "S9. `IAiContentSource.ToAiContent` supplies media from a typed projected card for direct requests and specialists without registering a renderer.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.Only_the_projected_catalog_can_supply_the_allowed_codes",
                 "name": "Only_the_projected_catalog_can_supply_the_allowed_codes",
                 "summary": "R7. `AiRunner.AskAsync<T>` uses projected sources for `[OneOf]` constraints. Selecting cards explicitly opens deferred inputs and rejects raw facts.",
@@ -287,6 +296,15 @@
             },
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.A_standalone_runner_renders_the_projected_value_without_an_explicit_key",
+                "name": "A_standalone_runner_renders_the_projected_value_without_an_explicit_key",
+                "summary": "S9. `IAiContentSource.ToAiContent` supplies media from a typed projected card for direct requests and specialists without registering a renderer.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/RunnerRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.RunnerRequirements.Only_the_projected_catalog_can_supply_the_allowed_codes",
                 "name": "Only_the_projected_catalog_can_supply_the_allowed_codes",
                 "summary": "R7. `AiRunner.AskAsync<T>` uses projected sources for `[OneOf]` constraints. Selecting cards explicitly opens deferred inputs and rejects raw facts.",
@@ -324,7 +342,7 @@
       "node": {
         "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.AiServices",
         "name": "AiServices",
-        "summary": "Registers model specialists and media on their desks.",
+        "summary": "Registers model specialists and the runner.",
         "remarks": "",
         "sourceFile": "../../src/FlowBatyr.Ai/AiServices.cs"
       },
@@ -547,55 +565,37 @@
           "returns": "",
           "requirements": [],
           "raises": []
-        },
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "IAiContentSource",
+      "node": {
+        "id": "A:FlowBatyr.Ai|T:FlowBatyr.Ai.IAiContentSource",
+        "name": "IAiContentSource",
+        "summary": "A projected value that supplies its own content for a model request.",
+        "remarks": ""
+      },
+      "operations": [
         {
           "node": {
-            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiServices.AddAiContent``1(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.Func{``0,System.Collections.Generic.IEnumerable{Microsoft.Extensions.AI.AIContent}})",
-            "name": "AddAiContent&lt;T&gt;",
-            "summary": "Renders a projected card of type T as model content.",
-            "remarks": "",
-            "sourceFile": "../../src/FlowBatyr.Ai/AiServices.cs"
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.IAiContentSource.ToAiContent",
+            "name": "ToAiContent",
+            "summary": "Returns the visible parts of this card in presentation order.",
+            "remarks": ""
           },
-          "parameters": [
-            {
-              "name": "services",
-              "type": {
-                "name": "IServiceCollection",
+          "parameters": [],
+          "returnType": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "AIContent",
                 "arguments": [],
                 "suffix": ""
-              },
-              "description": ""
-            },
-            {
-              "name": "contents",
-              "type": {
-                "name": "Func",
-                "arguments": [
-                  {
-                    "name": "T",
-                    "arguments": [],
-                    "suffix": "?"
-                  },
-                  {
-                    "name": "IEnumerable",
-                    "arguments": [
-                      {
-                        "name": "AIContent",
-                        "arguments": [],
-                        "suffix": ""
-                      }
-                    ],
-                    "suffix": ""
-                  }
-                ],
-                "suffix": ""
-              },
-              "description": ""
-            }
-          ],
-          "returnType": {
-            "name": "IServiceCollection",
-            "arguments": [],
+              }
+            ],
             "suffix": ""
           },
           "returns": "",
@@ -1004,6 +1004,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.A_second_step_can_release_a_blocked_sibling",
+                "name": "A_second_step_can_release_a_blocked_sibling",
+                "summary": "P13. Branches of a group advance independently. A blocked specialist in one branch does not hold back the next call of another branch.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.The_lead_waits_for_both_desks",
                 "name": "The_lead_waits_for_both_desks",
                 "summary": "P2. `CasePlan.Together` runs specialists concurrently and waits for every result. Each call is journaled when it finishes, without waiting for its peers.",
@@ -1064,6 +1073,33 @@
           },
           "returns": "",
           "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.A_child_lead_returns_the_admitted_draft_after_the_slot_changes",
+                "name": "A_child_lead_returns_the_admitted_draft_after_the_slot_changes",
+                "summary": "P16. A lead that is a child plan supplies the exact version its plan admitted, even if a newer version exists. A parent reviewer checks that version and needs to see it on the parent scope.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.The_parent_can_request_a_fresh_child_plan_and_approve_its_shared_answer",
+                "name": "The_parent_can_request_a_fresh_child_plan_and_approve_its_shared_answer",
+                "summary": "P16. A lead that is a child plan supplies the exact version its plan admitted, even if a newer version exists. A parent reviewer checks that version and needs to see it on the parent scope.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.A_parent_reviewer_cannot_approve_a_child_only_answer",
+                "name": "A_parent_reviewer_cannot_approve_a_child_only_answer",
+                "summary": "P16. A lead that is a child plan supplies the exact version its plan admitted, even if a newer version exists. A parent reviewer checks that version and needs to see it on the parent scope.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
             {
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.A_lead_is_final_and_requires_a_positive_limit",
@@ -1137,11 +1173,112 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.A_child_lead_returns_the_admitted_draft_after_the_slot_changes",
+                "name": "A_child_lead_returns_the_admitted_draft_after_the_slot_changes",
+                "summary": "P16. A lead that is a child plan supplies the exact version its plan admitted, even if a newer version exists. A parent reviewer checks that version and needs to see it on the parent scope.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.The_parent_can_request_a_fresh_child_plan_and_approve_its_shared_answer",
+                "name": "The_parent_can_request_a_fresh_child_plan_and_approve_its_shared_answer",
+                "summary": "P16. A lead that is a child plan supplies the exact version its plan admitted, even if a newer version exists. A parent reviewer checks that version and needs to see it on the parent scope.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.A_parent_reviewer_cannot_approve_a_child_only_answer",
+                "name": "A_parent_reviewer_cannot_approve_a_child_only_answer",
+                "summary": "P16. A lead that is a child plan supplies the exact version its plan admitted, even if a newer version exists. A parent reviewer checks that version and needs to see it on the parent scope.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.A_lead_is_final_and_requires_a_positive_limit",
                 "name": "A_lead_is_final_and_requires_a_positive_limit",
                 "summary": "P4. Plans reject empty groups, blank roles, nonpositive attempt limits and work after a lead.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.CasePlan.WithFlow(System.String,FocusBatyr.Scope,FlowBatyr.CasePlan)",
+            "name": "WithFlow",
+            "summary": "Returns a copy of this plan for one turn. The named role runs the child plan at the child scope.",
+            "remarks": "Open and prepare the child scope below the turn before its first desk.",
+            "sourceFile": "../../src/FlowBatyr/CasePlan.cs"
+          },
+          "parameters": [
+            {
+              "name": "who",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "childScope",
+              "type": {
+                "name": "Scope",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "childPlan",
+              "type": {
+                "name": "CasePlan",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedFileRequirements.Three_files_share_one_brief_and_keep_the_admitted_answer_local",
+                "name": "Three_files_share_one_brief_and_keep_the_admitted_answer_local",
+                "summary": "P11. `CasePlan.WithFlow` returns a copy in which a named role runs a child plan at its own scope. The original plan stays unchanged, and later edits of either plan do not reach the copy. A role already bound to a model or a flow is rejected.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedFileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.Binding_a_child_takes_a_snapshot_of_both_plans_and_keeps_its_writes_local",
+                "name": "Binding_a_child_takes_a_snapshot_of_both_plans_and_keeps_its_writes_local",
+                "summary": "P11. `CasePlan.WithFlow` returns a copy in which a named role runs a child plan at its own scope. The original plan stays unchanged, and later edits of either plan do not reach the copy. A role already bound to a model or a flow is rejected.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.A_flow_cannot_replace_an_existing_binding",
+                "name": "A_flow_cannot_replace_an_existing_binding",
+                "summary": "P11. `CasePlan.WithFlow` returns a copy in which a named role runs a child plan at its own scope. The original plan stays unchanged, and later edits of either plan do not reach the copy. A role already bound to a model or a flow is rejected.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
               }
             }
           ],
@@ -1999,7 +2136,7 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.The_buyers_audio_travels_with_its_card",
                 "name": "The_buyers_audio_travels_with_its_card",
-                "summary": "S9. `AddAiContent<T>` renders media from the typed display value of a selected card.",
+                "summary": "S9. `IAiContentSource.ToAiContent` supplies media from a typed projected card for direct requests and specialists without registering a renderer.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/AiRequirements.cs"
               }
@@ -2104,6 +2241,15 @@
                 "name": "A_specialist_cannot_keep_writing_after_its_call",
                 "summary": "C10. After a call finishes, a retained desk cannot write more facts.",
                 "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.A_direct_call_cannot_dispatch_a_flow_even_if_a_specialist_shares_its_name",
+                "name": "A_direct_call_cannot_dispatch_a_flow_even_if_a_specialist_shares_its_name",
+                "summary": "P19. `Flow.CallAsync` rejects a role bound to a child plan before opening a desk.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
               }
             },
             {
@@ -2286,7 +2432,7 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.AiRequirements.The_buyers_audio_travels_with_its_card",
                 "name": "The_buyers_audio_travels_with_its_card",
-                "summary": "S9. `AddAiContent<T>` renders media from the typed display value of a selected card.",
+                "summary": "S9. `IAiContentSource.ToAiContent` supplies media from a typed projected card for direct requests and specialists without registering a renderer.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/AiRequirements.cs"
               }
@@ -2395,6 +2541,15 @@
             },
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.A_direct_call_cannot_dispatch_a_flow_even_if_a_specialist_shares_its_name",
+                "name": "A_direct_call_cannot_dispatch_a_flow_even_if_a_specialist_shares_its_name",
+                "summary": "P19. `Flow.CallAsync` rejects a role bound to a child plan before opening a desk.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.A_manual_revision_can_go_directly_to_the_reviewer",
                 "name": "A_manual_revision_can_go_directly_to_the_reviewer",
                 "summary": "P5. Calling a named specialist with a plan invokes only that role, without executing the plan.",
@@ -2441,7 +2596,7 @@
           "node": {
             "id": "A:FlowBatyr|M:FlowBatyr.Flow.RunAsync(FocusBatyr.Scope,FlowBatyr.CasePlan,System.Threading.CancellationToken)",
             "name": "RunAsync",
-            "summary": "Runs the groups in order and evaluates the final answer, if requested.",
+            "summary": "Runs the groups in order, including child flows, and evaluates the final answer, if requested.",
             "remarks": "",
             "sourceFile": "../../src/FlowBatyr/Flow.cs"
           },
@@ -2661,6 +2816,60 @@
             },
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedFileRequirements.An_unconfigured_model_in_a_child_prevents_even_the_first_sibling_call",
+                "name": "An_unconfigured_model_in_a_child_prevents_even_the_first_sibling_call",
+                "summary": "P17. Before any desk opens, `Flow.RunAsync` checks the roles of the whole tree. It rejects reused child scopes, unused bindings, flows used as reviewers and child leads with a different answer key or type.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedFileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.Each_parent_resumes_after_its_child_has_settled",
+                "name": "Each_parent_resumes_after_its_child_has_settled",
+                "summary": "P12. One `Flow.RunAsync` runs child plans called alone, in a group or as a lead, at any depth. The parent continues after the child plan is settled.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.A_child_stop_preserves_the_exact_call_and_waits_for_its_peer(FlowBatyr.FlowState,System.String)",
+                "name": "A_child_stop_preserves_the_exact_call_and_waits_for_its_peer",
+                "summary": "P14. A child plan that does not settle stops its parent with the same state and the same `StoppedAt`. Its peers in a group finish first.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.Canceling_the_active_child_stops_both_sequences",
+                "name": "Canceling_the_active_child_stops_both_sequences",
+                "summary": "P15. Canceling a child scope cancels its plan and stops the parent as canceled.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.An_unregistered_reviewer_two_levels_down_prevents_the_first_call",
+                "name": "An_unregistered_reviewer_two_levels_down_prevents_the_first_call",
+                "summary": "P17. Before any desk opens, `Flow.RunAsync` checks the roles of the whole tree. It rejects reused child scopes, unused bindings, flows used as reviewers and child leads with a different answer key or type.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.Unused_flows_reviewers_and_incompatible_leads_fail_before_the_first_desk",
+                "name": "Unused_flows_reviewers_and_incompatible_leads_fail_before_the_first_desk",
+                "summary": "P17. Before any desk opens, `Flow.RunAsync` checks the roles of the whole tree. It rejects reused child scopes, unused bindings, flows used as reviewers and child leads with a different answer key or type.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.Only_the_explicit_calls_run",
                 "name": "Only_the_explicit_calls_run",
                 "summary": "P1. A plan calls each listed specialist in order, including repeats, without inferring extra calls from changed inputs.",
@@ -2804,9 +3013,9 @@
           "requirements": [
             {
               "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FlowJournalRequirements.A_start_failure_prevents_work",
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FlowJournalRequirements.A_start_failure_prevents_work(System.Boolean)",
                 "name": "A_start_failure_prevents_work",
-                "summary": "C13. If `IFlowJournal.StartedAsync` fails, the specialist is not invoked and the call fails with that error.",
+                "summary": "C13. If `IFlowJournal.StartedAsync` fails, the specialist is not invoked. The call reports the error and stays canceled if the desk was canceled.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs"
               }
@@ -3690,6 +3899,38 @@
             "suffix": "?"
           },
           "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.Call.FlowPath",
+            "name": "FlowPath",
+            "summary": "Names of the enclosing child flows, outermost first. Empty for the main plan and direct calls.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false,
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.NestedPlanRequirements.Only_real_desks_appear_in_the_journal_with_their_full_path_and_root_run_id",
+                "name": "Only_real_desks_appear_in_the_journal_with_their_full_path_and_root_run_id",
+                "summary": "P18. Journal records of child calls share the run ID and list the enclosing flow names in `FlowPath`, outermost first. A child plan opens no desk and has no record of its own.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/NestedPlanRequirements.cs"
+              }
+            }
+          ]
         }
       ],
       "methods": [
@@ -3792,6 +4033,27 @@
           "type": {
             "name": "string",
             "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.CallStart.FlowPath",
+            "name": "FlowPath",
+            "summary": "Names of the enclosing child flows, outermost first. Empty for the main plan and direct calls.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/IFlowJournal.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
             "suffix": ""
           },
           "computed": false

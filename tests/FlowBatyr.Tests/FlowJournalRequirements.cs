@@ -35,15 +35,18 @@ public sealed class FlowJournalRequirements
         Assert.Equal(journal.Starts.Select(s => s.Desk), journal.Calls.Select(c => c.Desk));
     }
 
-    /// <summary>C13. If `IFlowJournal.StartedAsync` fails, the specialist is not invoked and the call fails with that error.</summary>
-    [FactAttribute]
+    /// <summary>C13. If `IFlowJournal.StartedAsync` fails, the specialist is not invoked. The call reports the error and stays canceled if the desk was canceled.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     [Requirement<IFlowJournal>(nameof(IFlowJournal.StartedAsync))]
-    public async Task A_start_failure_prevents_work()
+    public async Task A_start_failure_prevents_work(bool cancel)
     {
         // Arrange
         var error = new InvalidOperationException("Cannot record the start");
         var called = false;
-        var journal = new RefuseStart(error);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        var journal = new RefuseStart(error, cancel ? stop : null);
         using var services = Services().AddSingleton<IFlowJournal>(journal)
             .With(Writer, _ =>
             {
@@ -52,12 +55,12 @@ public sealed class FlowJournalRequirements
             }).BuildServiceProvider();
 
         // Act
-        var call = await services.Runner().CallAsync(services.Open(), Writer, TestToken);
+        var call = await services.Runner().CallAsync(services.Open(), Writer, stop.Token);
 
         // Assert
         Assert.False(called);
         Assert.False(journal.Recorded);
-        Assert.Equal(CallState.Failed, call.State);
+        Assert.Equal(cancel ? CallState.Canceled : CallState.Failed, call.State);
         Assert.Same(error, call.Error);
         Assert.Empty(call.Written);
     }
@@ -166,14 +169,18 @@ public sealed class FlowJournalRequirements
         }
     }
 
-    private sealed class RefuseStart(Exception error) : IFlowJournal
+    private sealed class RefuseStart(Exception error, CancellationTokenSource? stop) : IFlowJournal
     {
         internal bool Recorded
         {
             get; private set;
         }
 
-        public Task StartedAsync(CallStart start) => Task.FromException(error);
+        public Task StartedAsync(CallStart start)
+        {
+            stop?.Cancel();
+            return Task.FromException(error);
+        }
 
         public Task RecordAsync(Call call)
         {
