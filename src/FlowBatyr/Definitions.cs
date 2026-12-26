@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using FocusBatyr;
 
-namespace FlowBatyr.Files;
+namespace FlowBatyr;
 
 internal sealed record Role(string Name, string? How, string? Model);
 

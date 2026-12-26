@@ -3,12 +3,20 @@ using System.Reflection;
 using FocusBatyr;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FlowBatyr.Ai;
 
 /// <summary>Registers model specialists and media on their desks.</summary>
 public static class AiServices
 {
+    /// <summary>Enables model specialists declared in a flow definition.</summary>
+    public static IServiceCollection AddFlowBatyrAi(this IServiceCollection services)
+    {
+        services.TryAddSingleton<IModelFactory, ModelFactory>();
+        return services;
+    }
+
     /// <summary>Asks for a structured decision. The type description supplies the default instruction.</summary>
     public static IServiceCollection AddAiSpecialist<T>(
         this IServiceCollection services,

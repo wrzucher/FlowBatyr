@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/FlowBatyr.Files/FlowBatyr.Files.csproj" />
+    <ProjectReference Include="../../src/FlowBatyr.Ai/FlowBatyr.Ai.csproj" />
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.1" />
     <None Update="consultant.yaml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

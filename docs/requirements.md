@@ -69,27 +69,34 @@ Each test links a public member to one requirement using its identifier and exac
 - **J4.** `IAiJournal.StartedAsync` records the actual request before each model attempt. `RecordAsync` links its outcome by desk ID and attempt number, including cancellation.
 - **J5.** If the second write of a split answer fails, the failed attempt and the call both retain the first recorded version.
 
-## F. YAML plans and cards
+## F. Flow definitions and YAML
 
-- **F1.** `FlowFile.Read` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit.
-- **F2.** `FlowFile.OpenAsync` imports file values on their declared floors and prepares accumulating inputs before a desk opens.
-- **F3.** A role with `How` uses the file's model. Other roles use the application's named specialists, including specialists that write nothing.
+
+- **F1.** `Flow.Build` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit.
+- **F2.** `PreparedFlow.OpenAsync` imports file values on their declared floors and prepares accumulating inputs before a desk opens.
+- **F3.** `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing.
 - **F4.** `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt.
 - **F5.** A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card.
 - **F6.** Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer.
 - **F7.** `Several` accepts a list of allowed codes and presents the selected options in order without duplicates.
 - **F8.** A model can supply several typed decisions in one answer, omitting optional decisions.
-- **F9.** `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.
-- **F10.** Each file-based model decision cites the exact version of `FlowFile.Text` even if no cards were shown. Editing another copy cannot replace the original decision's references.
+- **F9.** `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.
+- **F10.** Each file-based model decision cites the exact version of `PreparedFlow.Text` even if no cards were shown. Editing another copy cannot replace the original decision's references.
 - **F11.** English and Russian plan words use the same runner and typed field bindings.
 - **F12.** Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards.
-- **F13.** `Fields` needs a compatible typed key at read time. An absent or incompatible binding reports the fact name and line.
-- **F14.** `FlowFile.Read` rejects obsolete plan words, mixed commands, invalid review settings and a lead before the end of the plan.
+- **F13.** `Fields` needs a compatible typed key when the plan is built. An absent or incompatible binding reports the fact name and line.
+- **F14.** `Flow.Build` rejects mixed commands, invalid review settings and a lead before the end of the plan.
 - **F15.** A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.
-- **F16.** `FlowFile.OpenAsync` leaves application imports open. Model preparation opens only its declared cards and records the exact accumulated versions shown.
-- **F17.** `FlowFile.OpenAsync` can open a path from a run root. Invalid floor paths fail before any file value is imported.
+- **F16.** `PreparedFlow.OpenAsync` leaves application imports open. Model preparation opens only its declared cards and records the exact accumulated versions shown.
+- **F17.** `PreparedFlow.OpenAsync` can open a path from a run root. Invalid floor paths fail before any file value is imported.
 - **F18.** A model specialist refuses to use a different file's instruction even if there are no cards to display.
 - **F19.** Optional records and lists have a schema with two alternatives, the full value or null. A null answer writes no decision.
-- **F20.** A required `Several` answer needs at least one allowed option. The schema and answer validation enforce the same minimum before any decision is written.
-- **F21.** `FlowFile.Read` reports a role template inside a field option at its source line instead of silently dropping it.
-- **F22.** The file rejects a model record if deserialization loses a supplied field. No part of that answer is written.
+- **F20.** A required `Several` selection needs at least one allowed option. Initial values, the schema and answer validation enforce the same minimum before any decision is written.
+- **F21.** `Flow.Build` reports a role template inside a field option at its source line instead of silently dropping it.
+- **F22.** The model adapter rejects a model record if deserialization loses a supplied field. No part of that answer is written.
+- **F23.** `FlowFile.Read` returns a definition without resolving names, binding types, checking templates or building a plan.
+- **F24.** `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.
+- **F25.** `Flow.Build` accepts a definition created in code. Application specialists can use initial values and projections without model services.
+- **F26.** Unchanged definitions retain their original source text. A definition edited in code uses its own content for decisions and projections.
+- **F27.** Before starting a plan, `Flow.RunAsync` checks that model roles have an adapter registered with `AddFlowBatyrAi`.
+- **F28.** The shared card audience `everyone` is reserved. A specialist cannot claim that name.

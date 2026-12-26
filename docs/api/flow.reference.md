@@ -27,6 +27,93 @@ Calls specialists at individual desks and executes explicit plans.
 | services | IServiceProvider |
 | progress | IProgress&lt;[Call](#type-flowbatyr-call)&gt;? |
 
+<a id="type-flowbatyr-flow-build-b21f86e6"></a>
+
+#### Build
+
+Builds a plan from a definition with text or option facts.
+
+[Source](../../src/FlowBatyr/Flow.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| definition | [FlowDefinition](shared.md#type-flowbatyr-flowdefinition) |
+| floors | Type[] |
+
+**Returns:** PreparedFlow
+
+**Requirements**
+
+- F25. `Flow.Build` accepts a definition created in code. Application specialists can use initial values and projections without model services. — [Source](../../tests/FlowBatyr.Tests/DefinitionRequirements.cs)
+- F28. The shared card audience `everyone` is reserved. A specialist cannot claim that name. — [Source](../../tests/FlowBatyr.Tests/DefinitionRequirements.cs)
+- F20. A required `Several` selection needs at least one allowed option. Initial values, the schema and answer validation enforce the same minimum before any decision is written. — [Source](../../tests/FlowBatyr.Tests/DefinitionRequirements.cs)
+- F13. `Fields` needs a compatible typed key when the plan is built. An absent or incompatible binding reports the fact name and line. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F14. `Flow.Build` rejects mixed commands, invalid review settings and a lead before the end of the plan. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F18. A model specialist refuses to use a different file's instruction even if there are no cards to display. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F19. Optional records and lists have a schema with two alternatives, the full value or null. A null answer writes no decision. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F20. A required `Several` selection needs at least one allowed option. Initial values, the schema and answer validation enforce the same minimum before any decision is written. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F21. `Flow.Build` reports a role template inside a field option at its source line instead of silently dropping it. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F22. The model adapter rejects a model record if deserialization loses a supplied field. No part of that answer is written. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F1. `Flow.Build` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F3. `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F4. `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F5. A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F6. Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F7. `Several` accepts a list of allowed codes and presents the selected options in order without duplicates. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F8. A model can supply several typed decisions in one answer, omitting optional decisions. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F11. English and Russian plan words use the same runner and typed field bindings. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F12. Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+
+<a id="type-flowbatyr-flow-build-ac7d0056"></a>
+
+#### Build
+
+Builds a plan with typed keys for facts that declare fields.
+
+[Source](../../src/FlowBatyr/Flow.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| definition | [FlowDefinition](shared.md#type-flowbatyr-flowdefinition) |
+| bindings | IReadOnlyList&lt;FactKey&gt; |
+| floors | Type[] |
+
+**Returns:** PreparedFlow
+
+**Requirements**
+
+- F25. `Flow.Build` accepts a definition created in code. Application specialists can use initial values and projections without model services. — [Source](../../tests/FlowBatyr.Tests/DefinitionRequirements.cs)
+- F28. The shared card audience `everyone` is reserved. A specialist cannot claim that name. — [Source](../../tests/FlowBatyr.Tests/DefinitionRequirements.cs)
+- F20. A required `Several` selection needs at least one allowed option. Initial values, the schema and answer validation enforce the same minimum before any decision is written. — [Source](../../tests/FlowBatyr.Tests/DefinitionRequirements.cs)
+- F13. `Fields` needs a compatible typed key when the plan is built. An absent or incompatible binding reports the fact name and line. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F14. `Flow.Build` rejects mixed commands, invalid review settings and a lead before the end of the plan. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F18. A model specialist refuses to use a different file's instruction even if there are no cards to display. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F19. Optional records and lists have a schema with two alternatives, the full value or null. A null answer writes no decision. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F20. A required `Several` selection needs at least one allowed option. Initial values, the schema and answer validation enforce the same minimum before any decision is written. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F21. `Flow.Build` reports a role template inside a field option at its source line instead of silently dropping it. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F22. The model adapter rejects a model record if deserialization loses a supplied field. No part of that answer is written. — [Source](../../tests/FlowBatyr.Tests/FileBindingRequirements.cs)
+- F1. `Flow.Build` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F3. `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F4. `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F5. A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F6. Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F7. `Several` accepts a list of allowed codes and presents the selected options in order without duplicates. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F8. A model can supply several typed decisions in one answer, omitting optional decisions. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F11. English and Russian plan words use the same runner and typed field bindings. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+- F12. Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards. — [Source](../../tests/FlowBatyr.Tests/FileRequirements.cs)
+
 <a id="type-flowbatyr-flow-callasync-ee4cec5e"></a>
 
 #### CallAsync
@@ -145,6 +232,7 @@ Runs the groups in order and evaluates the final answer, if requested.
 - C5. Explicit cancellation reaches the desk and preserves earlier writes without admitting an answer.
 - C6. Canceling a desk or its scope stops its plan even if the specialist returns normally.
 - C8. A run canceled before it begins opens no desks and returns no answer.
+- F27. Before starting a plan, `Flow.RunAsync` checks that model roles have an adapter registered with `AddFlowBatyrAi`. — [Source](../../tests/FlowBatyr.Tests/DefinitionRequirements.cs)
 - P6. The runner checks every role, including the reviewer, before starting any paid work and without creating specialists.
 - P7. A reviewed answer cannot accumulate. Invalid plans fail before calling the author.
 - P8. Editing the plan during a call cannot change the running sequence.

@@ -7,7 +7,7 @@ using System.ClientModel;
 
 var builder = WebApplication.CreateBuilder(args.Where(a => a != "--smoke").ToArray());
 var provider = RegisterModel(builder.Services, builder.Configuration);
-builder.Services.AddFocusBatyr().AddFlowBatyr()
+builder.Services.AddFocusBatyr().AddFlowBatyr().AddFlowBatyrAi()
     .AddKeyedSingleton<ISpecialist, Intake>("intake")
     .AddKeyedSingleton<ISpecialist, Inventory>("inventory")
     .AddKeyedSingleton<ISpecialist, Credit>("credit");

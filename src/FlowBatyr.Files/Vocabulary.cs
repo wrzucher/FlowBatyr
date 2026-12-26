@@ -41,7 +41,7 @@ internal sealed partial class Reader
 
     private static int Line(YamlNode node) => (int)node.Start.Line;
 
-    private void Error(int line, string message) => errors.Add(new FlowFileError(line, message));
+    private void Error(int line, string message) => errors.Add(new FlowError(line, message));
 
     private string Scalar(YamlNode node)
     {
@@ -54,12 +54,15 @@ internal sealed partial class Reader
         return "";
     }
 
-    private string? Get(BlockMap map, string key) =>
-        map.TryGetValue(key, out var node) ? Scalar(node) : null;
+    private static YamlNode? Node(IReadOnlyList<Entry> entries, string key) =>
+        entries.FirstOrDefault(entry => entry.Name == key)?.Value;
 
-    private bool Flag(BlockMap map, string key)
+    private string? Get(IReadOnlyList<Entry> entries, string key) =>
+        Node(entries, key) is { } node ? Scalar(node) : null;
+
+    private bool Flag(IReadOnlyList<Entry> entries, string key)
     {
-        if (!map.TryGetValue(key, out var node))
+        if (Node(entries, key) is not { } node)
         {
             return false;
         }
@@ -73,19 +76,42 @@ internal sealed partial class Reader
         return value == "yes";
     }
 
-    private IEnumerable<Entry> Names(YamlNode node)
+    private int? Integer(YamlNode? node, string key)
+    {
+        if (node is null)
+        {
+            return null;
+        }
+
+        if (node is YamlScalarNode scalar && int.TryParse(scalar.Value, System.Globalization.CultureInfo.InvariantCulture, out var count))
+        {
+            return count;
+        }
+
+        Error(Line(node), $"Expected a whole number for {key}.");
+        return null;
+    }
+
+    private IReadOnlyList<string>? Values(YamlNode? node) => node switch
+    {
+        null => null,
+        YamlSequenceNode list => list.Children.Select(Scalar).ToArray(),
+        _ => [Scalar(node)]
+    };
+
+    private IEnumerable<YamlNode> Sequence(YamlNode? node, string label)
     {
         if (node is YamlSequenceNode list)
         {
-            foreach (var item in list)
-            {
-                yield return new Entry(Scalar(item), Line(item), item);
-            }
+            return list.Children;
         }
-        else
+
+        if (node is not null and not YamlScalarNode { Value: null or "" })
         {
-            yield return new Entry(Scalar(node), Line(node), node);
+            Error(Line(node), $"Expected a list under '{label}'.");
         }
+
+        return [];
     }
 
     private IEnumerable<Entry> Pairs(YamlNode? node, string label)
@@ -101,15 +127,15 @@ internal sealed partial class Reader
             yield break;
         }
 
-        foreach (var (key, value) in map.Children)
+        foreach (var pair in map.Children)
         {
-            yield return new Entry(Scalar(key), Line(key), value);
+            yield return new Entry(Scalar(pair.Key), Line(pair.Key), pair.Value);
         }
     }
 
-    private BlockMap Block(YamlNode node, string label, params string[] words)
+    private IReadOnlyList<Entry> Block(YamlNode node, string label, params string[] words)
     {
-        var result = new BlockMap();
+        var result = new List<Entry>();
         foreach (var entry in Pairs(node, label))
         {
             var key = Word(entry.Name);
@@ -117,75 +143,22 @@ internal sealed partial class Reader
             if (!words.Contains(key) && !fieldOptions)
             {
                 var aliases = Aliases.Where(pair => words.Contains(pair.Value)).Select(pair => pair.Key);
-                Unknown(entry.Line, $"word in '{label}'", entry.Name, words.Concat(aliases));
-                continue;
+                var hint = Spelling.Hint(entry.Name, words.Concat(aliases));
+                Error(entry.Line, $"Unknown word in '{label}' '{entry.Name}'.{hint}");
             }
-
-            if (!result.TryAdd(key, entry.Value))
+            else if (result.Any(item => item.Name == key))
             {
                 Error(entry.Line, $"Repeated '{key}' in '{label}'.");
+            }
+            else
+            {
+                result.Add(entry with
+                {
+                    Name = key
+                });
             }
         }
 
         return result;
-    }
-
-    private sealed class BlockMap
-    {
-        private readonly Dictionary<string, YamlNode> values = [];
-
-        internal IEnumerable<string> Keys => values.Keys;
-
-        internal YamlNode this[string key] => values[key];
-
-        internal bool ContainsKey(string key) => values.ContainsKey(key);
-
-        internal bool TryAdd(string key, YamlNode value) => values.TryAdd(key, value);
-
-        internal YamlNode? GetValueOrDefault(string key) => values.GetValueOrDefault(key);
-
-        internal bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out YamlNode? value) =>
-            values.TryGetValue(key, out value);
-    }
-
-    private void Unknown(int line, string kind, string name, IEnumerable<string> known)
-    {
-        var matches = known.Where(candidate => Close(name, candidate)).Distinct().Take(2).ToArray();
-        var hint = matches.Length == 1 ? $" Did you mean '{matches[0]}'?" : "";
-        Error(line, $"Unknown {kind} '{name}'.{hint}");
-    }
-
-    // Suggest only a single edit or a transposition. Never change a name automatically.
-    private static bool Close(string left, string right)
-    {
-        if (Math.Abs(left.Length - right.Length) > 1)
-        {
-            return false;
-        }
-
-        if (left.Length > right.Length)
-        {
-            return Close(right, left);
-        }
-
-        var i = 0;
-        while (i < left.Length && left[i] == right[i])
-        {
-            i++;
-        }
-
-        if (i == left.Length)
-        {
-            return true;
-        }
-
-        if (left.Length != right.Length)
-        {
-            return left[i..] == right[(i + 1)..];
-        }
-
-        var substitution = left[(i + 1)..] == right[(i + 1)..];
-        var swapped = i + 1 < left.Length && left[i] == right[i + 1] && left[i + 1] == right[i];
-        return substitution || (swapped && left[(i + 2)..] == right[(i + 2)..]);
     }
 }

@@ -12,6 +12,22 @@
 
 Registers model specialists and media on their desks.
 
+<a id="type-flowbatyr-ai-aiservices-addflowbatyrai"></a>
+
+#### AddFlowBatyrAi
+
+Enables model specialists declared in a flow definition.
+
+[Source](../../src/FlowBatyr.Ai/AiServices.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| services | IServiceCollection |
+
+**Returns:** IServiceCollection
+
 <a id="type-flowbatyr-ai-aiservices-addaispecialist-581b2055"></a>
 
 #### AddAiSpecialist&lt;T&gt;

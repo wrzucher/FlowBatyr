@@ -11,13 +11,13 @@ namespace FlowBatyr.Tests;
 
 public sealed class FileRequirements
 {
-    /// <summary>F1. `FlowFile.Read` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit.</summary>
+    /// <summary>F1. `Flow.Build` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task The_lead_and_reviewer_repeat_without_reopening_the_stockroom()
     {
         // Arrange
-        var file = FlowFile.Read("""
+        var file = Flow.Build(FlowFile.Read("""
             Plan:
               - Call: intake
               - Together: [inventory, finance]
@@ -28,10 +28,10 @@ public sealed class FileRequirements
             Specialists: { intake: {}, inventory: {}, finance: {}, sales: {}, manager: {} }
             Facts:
               Reply: { By: sales, Seen: { manager: "{value}" } }
-            """);
+            """));
         var inventory = Signal();
         var finance = Signal();
-        using var services = Services()
+        using var services = Services().AddFlowBatyrAi()
             .With("intake", _ => Task.CompletedTask)
             .With("inventory", _ => Meet(inventory, finance))
             .With("finance", _ => Meet(finance, inventory))
@@ -64,14 +64,14 @@ public sealed class FileRequirements
         await desk.PutAsync(new Review(false, "Include tax."));
     }
 
-    /// <summary>F2. `FlowFile.OpenAsync` imports file values on their declared floors and prepares accumulating inputs before a desk opens.</summary>
+    /// <summary>F2. `PreparedFlow.OpenAsync` imports file values on their declared floors and prepares accumulating inputs before a desk opens.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.OpenAsync))]
+    [Requirement<PreparedFlow>(nameof(PreparedFlow.OpenAsync))]
     public async Task Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages()
     {
         // Arrange
-        var file = FlowFile.Read(ShowroomHours, typeof(Showroom));
-        using var services = Services().BuildServiceProvider();
+        var file = Flow.Build(FlowFile.Read(ShowroomHours), typeof(Showroom));
+        using var services = Services().AddFlowBatyrAi().BuildServiceProvider();
         var root = services.GetRequiredService<Scope>();
         var note = new FactKey<string>("Note");
 
@@ -95,21 +95,21 @@ public sealed class FileRequirements
           Reply: { By: sales }
         """;
 
-    /// <summary>F3. A role with `How` uses the file's model. Other roles use the application's named specialists, including specialists that write nothing.</summary>
+    /// <summary>F3. `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task A_registered_clerk_a_model_and_a_person_share_one_plan()
     {
         // Arrange
-        var file = FlowFile.Read("""
+        var file = Flow.Build(FlowFile.Read("""
             Plan: [{ Call: warehouse }, { Call: sales }, { Call: manager }]
             Specialists: { warehouse: {}, sales: { How: Give a quote, Model: dealer }, manager: {} }
             Facts:
               Availability: { By: warehouse, Seen: { sales: "Stock {value}" } }
               Reply: { By: sales }
-            """);
+            """));
         var model = new Model("""{"Reply":"Ready today"}""");
-        using var services = Services().AddKeyedSingleton<IChatClient>("dealer", model)
+        using var services = Services().AddFlowBatyrAi().AddKeyedSingleton<IChatClient>("dealer", model)
             .With("warehouse", d => d.PutAsync(new FactKey<string>("Availability"), "Two"))
             .With("manager", _ => Task.CompletedTask)
             .BuildServiceProvider();
@@ -129,11 +129,11 @@ public sealed class FileRequirements
 
     /// <summary>F4. `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task An_option_replaces_general_words_and_unaddressed_cards_stay_hidden()
     {
         // Arrange
-        var file = FlowFile.Read("""
+        var file = Flow.Build(FlowFile.Read("""
             Plan: [{ Lead: sales, Answer: Reply }]
             Specialists: { sales: { How: Offer a car }, service: {} }
             Facts:
@@ -146,9 +146,9 @@ public sealed class FileRequirements
                   used: Stock car
               Cost: { Value: Private, Seen: { service: "{value}" } }
               Reply: { By: sales }
-            """);
+            """));
         var journal = new Journal();
-        using var services = Services().AddSingleton<IAiJournal>(journal).AddSingleton<IChatClient>(new Model("""{"Reply":"OK"}"""))
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IAiJournal>(journal).AddSingleton<IChatClient>(new Model("""{"Reply":"OK"}"""))
             .BuildServiceProvider();
         var turn = services.Open();
 
@@ -161,18 +161,17 @@ public sealed class FileRequirements
         Assert.Equal(["Area West", "Offer warranty"], Assert.Single(journal).Cards.Select(c => Assert.IsType<Card<string>>(c).Value));
         Assert.Equal(["Car", "Zone"], all.Select(c => c.Name));
         Assert.DoesNotContain("Private", journal[0].Messages.Last().Text);
-        Assert.DoesNotContain("FlowFile.Text", journal[0].Messages.Last().Text);
+        Assert.DoesNotContain(PreparedFlow.TextFact.Name, journal[0].Messages.Last().Text);
     }
 
     /// <summary>F5. A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words()
     {
         // Arrange
         var request = new FactKey<Paint>("PaintRequest");
-        var file = FlowFile.Read(
-            """
+        var definition = FlowFile.Read("""
             Plan: [{ Call: sales }]
             Specialists: { sales: {}, manager: {} }
             Facts:
@@ -186,9 +185,9 @@ public sealed class FileRequirements
                 Options:
                   local: { When: Nearby, sales: Pickup }
                   far: Remote
-            """,
-            [request]);
-        using var services = Services().BuildServiceProvider();
+            """);
+        var file = Flow.Build(definition, [request]);
+        using var services = Services().AddFlowBatyrAi().BuildServiceProvider();
         var turn = services.Open();
         await file.OpenAsync(turn);
 
@@ -210,12 +209,11 @@ public sealed class FileRequirements
 
     /// <summary>F6. Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes()
     {
         // Arrange
-        var file = FlowFile.Read(
-            """
+        var definition = FlowFile.Read("""
             Plan: [{ Call: stock }]
             Specialists: { stock: { How: Choose stock } }
             Facts:
@@ -225,10 +223,10 @@ public sealed class FileRequirements
                 Fields: [Color]
                 Options of Color: { blue: Ocean finish }
                 Seen: { stock: "{Color}" }
-            """,
-            [new FactKey<Paint>("Paint")]);
+            """);
+        var file = Flow.Build(definition, [new FactKey<Paint>("Paint")]);
         var model = new Model("""{"Status":"yes","Paint":{"Color":"red"}}""", """{"Status":"no","Paint":{"Color":"blue"}}""");
-        using var services = Services().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act
@@ -250,11 +248,11 @@ public sealed class FileRequirements
 
     /// <summary>F7. `Several` accepts a list of allowed codes and presents the selected options in order without duplicates.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task Selected_options_are_presented_once_each_in_selection_order()
     {
         // Arrange
-        var file = FlowFile.Read("""
+        var file = Flow.Build(FlowFile.Read("""
             Plan: [{ Call: planner }]
             Specialists: { planner: { How: Pick helpers }, sales: {} }
             Facts:
@@ -265,9 +263,9 @@ public sealed class FileRequirements
                   stock: { When: Inventory, sales: Check availability }
                   finance: { When: Credit, sales: Show terms }
                   delivery: Shipping
-            """);
+            """));
         var model = new Model("""{"Helpers":["stock","finance","stock"]}""");
-        using var services = Services().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act
@@ -283,24 +281,24 @@ public sealed class FileRequirements
 
     /// <summary>F8. A model can supply several typed decisions in one answer, omitting optional decisions.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task One_review_can_include_a_note_or_leave_it_out()
     {
         // Arrange
-        var file = FlowFile.Read("""
+        var file = Flow.Build(FlowFile.Read("""
             Plan: [{ Call: manager }]
             Specialists: { manager: { How: Check offer }, sales: {} }
             Facts:
               Decision: { By: manager }
               Note: { By: manager, Optional: yes, Seen: { sales: "{value}" } }
-            """);
+            """));
         var model = new Model(
             """{"Decision":"revise","Ntoe":"Add tax"}""",
             """{"Decision":"revise","Note":"Add tax"}""",
             """{"Decision":"approve"}""",
             """{"Decision":"approve","Note":null,"extra":null}""");
         var journal = new Journal();
-        using var services = Services().AddSingleton<IChatClient>(model).AddSingleton<IAiJournal>(journal)
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).AddSingleton<IAiJournal>(journal)
             .BuildServiceProvider();
 
         var notes = new List<string?>();
@@ -321,22 +319,21 @@ public sealed class FileRequirements
         Assert.Equal(["Add tax", null, null], notes);
     }
 
-    /// <summary>F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.</summary>
+    /// <summary>F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public void The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards()
     {
         // Arrange
         var draft = InvalidPlan;
 
         // Act
-        var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(draft));
+        var error = Assert.Throws<FlowDefinitionException>(() => Flow.Build(FlowFile.Read(draft)));
 
         // Assert
         void Has(int line, string part) => Assert.Contains(error.Errors, e =>
             e.Line == line && e.Message.Contains(part, StringComparison.OrdinalIgnoreCase));
         Has(2, "separate groups");
-        Has(3, "Did you mean 'Call'");
         Has(10, "van");
         Has(5, "Missing");
         Has(11, "specialist");
@@ -348,9 +345,9 @@ public sealed class FileRequirements
         Has(15, "Circular");
     }
 
-    /// <summary>F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.</summary>
+    /// <summary>F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public void A_worker_cannot_read_an_extra_output_of_its_peer()
     {
         // Arrange
@@ -364,13 +361,13 @@ public sealed class FileRequirements
             """;
 
         // Act
-        var parallel = Assert.Throws<FlowFileException>(() => FlowFile.Read(plan));
+        var parallel = Assert.Throws<FlowDefinitionException>(() => Flow.Build(FlowFile.Read(plan)));
 
         // Assert
         Assert.Contains(parallel.Errors, e => e.Line == 1 && e.Message.Contains("Correction"));
     }
 
-    /// <summary>F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.</summary>
+    /// <summary>F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.</summary>
     [FactAttribute]
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public void Duplicate_names_point_to_the_second_line()
@@ -385,7 +382,7 @@ public sealed class FileRequirements
         Assert.Contains(error.Errors, problem => problem.Line == 2);
     }
 
-    /// <summary>F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.</summary>
+    /// <summary>F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.</summary>
     [FactAttribute]
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public void Tabs_are_invalid_indentation()
@@ -400,7 +397,7 @@ public sealed class FileRequirements
         Assert.Contains(error.Errors, problem => problem.Message.Contains("tab", StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.</summary>
+    /// <summary>F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.</summary>
     [FactAttribute]
     [Requirement<FlowFile>(nameof(FlowFile.Read))]
     public void A_colon_in_plain_text_needs_quotes()
@@ -418,7 +415,7 @@ public sealed class FileRequirements
     private const string InvalidPlan = """
         Plan:
           - Together: [sales, manager]
-          - Cal: sales
+          - Call: sales
           - Call: manager
           - Call: Missing
         Specialists: { sales: {}, manager: {} }
@@ -433,50 +430,50 @@ public sealed class FileRequirements
           Loop: { From: buyer, Seen: { manager: "{sales}", sales: "{manager}" } }
         """;
 
-    /// <summary>F10. Each file-based model decision cites the exact version of `FlowFile.Text` even if no cards were shown. Editing another copy cannot replace the original decision's references.</summary>
+    /// <summary>F10. Each file-based model decision cites the exact version of `PreparedFlow.Text` even if no cards were shown. Editing another copy cannot replace the original decision's references.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<PreparedFlow>(nameof(PreparedFlow.Text))]
     public async Task A_model_decision_keeps_the_original_file_reference_even_without_cards()
     {
         // Arrange
-        var original = FlowFile.Read("""
+        var original = Flow.Build(FlowFile.Read("""
             Plan: [{ Lead: sales, Answer: Reply }]
             Specialists: { sales: { How: Make an offer } }
             Facts: { Reply: { By: sales } }
-            """);
-        var edited = FlowFile.Read(original.Text.Replace("offer", "appointment"));
-        using var services = Services().AddSingleton<IChatClient>(new Model("""{"Reply":"Available"}"""))
+            """));
+        var edited = Flow.Build(FlowFile.Read(original.Text.Replace("offer", "appointment")));
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(new Model("""{"Reply":"Available"}"""))
             .BuildServiceProvider();
         var turn = services.Open();
 
         // Act
         await original.OpenAsync(turn);
         var result = await services.Runner().RunAsync(turn, original.Plan, TestToken);
-        await turn.Desk("editor").PutAsync(FlowFile.TextFact, edited.Text);
+        await turn.Desk("editor").PutAsync(PreparedFlow.TextFact, edited.Text);
 
         // Assert
         var offer = Assert.IsType<Fact<string>>(result.Answer);
         var file = Assert.Single(offer.BasedOn);
-        Assert.Equal(FlowFile.TextFact.Name, file.Name);
+        Assert.Equal(PreparedFlow.TextFact.Name, file.Name);
         Assert.Equal(original.Text, Assert.IsType<Fact<string>>(await turn.FindAsync(file.Id)).Value);
         Assert.True(await turn.IsOutdatedAsync(offer));
     }
 
     /// <summary>F11. English and Russian plan words use the same runner and typed field bindings.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task The_Russian_dealership_plan_uses_the_same_runner()
     {
         // Arrange
         using var stream = typeof(FileRequirements).Assembly.GetManifestResourceStream("FlowBatyr.Tests.Dealership.ru.yaml");
         using var reader = new StreamReader(stream!);
         var key = new FactKey<Advice>("Advice");
-        var file = FlowFile.Read(await reader.ReadToEndAsync(TestToken), [key], typeof(Showroom));
+        var file = Flow.Build(FlowFile.Read(await reader.ReadToEndAsync(TestToken)), [key], typeof(Showroom));
         var model = new Model(
             """{"Season":["winter"]}""",
             """{"Advice":{"Tires":"winter"}}""",
             """{"approved":true,"comment":null}""");
-        using var services = Services().AddKeyedSingleton<IChatClient>("sales", model)
+        using var services = Services().AddFlowBatyrAi().AddKeyedSingleton<IChatClient>("sales", model)
             .With("inventory", _ => Task.CompletedTask)
             .With("delivery", _ => Task.CompletedTask)
             .BuildServiceProvider();
@@ -496,17 +493,17 @@ public sealed class FileRequirements
 
     /// <summary>F12. Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task Concurrent_files_keep_their_own_models_instructions_and_cards()
     {
         // Arrange
-        var first = FlowFile.Read(BranchOffer);
-        var second = FlowFile.Read(BranchOffer.Replace("vans", "cars").Replace("Vans", "Cars"));
+        var first = Flow.Build(FlowFile.Read(BranchOffer));
+        var second = Flow.Build(FlowFile.Read(BranchOffer.Replace("vans", "cars").Replace("Vans", "Cars")));
         var started = Signal();
         var resume = Signal();
         var vans = DelayedOffer(started, resume);
         var cars = new Model("""{"Reply":"Car"}""");
-        using var services = Services().AddKeyedSingleton<IChatClient>("vans", vans)
+        using var services = Services().AddFlowBatyrAi().AddKeyedSingleton<IChatClient>("vans", vans)
             .AddKeyedSingleton<IChatClient>("cars", cars).BuildServiceProvider();
         using var firstRun = services.CreateScope();
         using var secondRun = services.CreateScope();
@@ -529,9 +526,9 @@ public sealed class FileRequirements
 
     private static async Task RunConcurrently(
         IServiceScope firstRun,
-        FlowFile first,
+        PreparedFlow first,
         IServiceScope secondRun,
-        FlowFile second,
+        PreparedFlow second,
         Task started,
         TaskCompletionSource resume)
     {

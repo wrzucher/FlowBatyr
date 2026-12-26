@@ -2,13 +2,12 @@ using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using FlowBatyr.Ai;
 using FocusBatyr;
 using Microsoft.Extensions.AI;
 
-namespace FlowBatyr.Files;
+namespace FlowBatyr.Ai;
 
-internal sealed class FileAnswer(Definition[] outputs) : IAnswer
+internal sealed class DefinitionAnswer(Definition[] outputs) : IAnswer
 {
     public ChatResponseFormat Format { get; } = CreateFormat(outputs);
 
@@ -167,7 +166,8 @@ internal sealed class FileAnswer(Definition[] outputs) : IAnswer
                 fact.Allowed(field));
         }
 
-        return fact.Binding.Read(value);
+        var reader = typeof(RecordReader<>).MakeGenericType(fact.Binding.Type);
+        return ((IRecordReader)Activator.CreateInstance(reader)!).Read(fact.Name, value);
     }
 
     private static string? CheckObject(JsonElement value, IEnumerable<string> names, string label)
@@ -210,5 +210,28 @@ internal sealed class FileAnswer(Definition[] outputs) : IAnswer
         }
 
         return code;
+    }
+
+    private interface IRecordReader
+    {
+        Decision Read(string name, JsonElement value);
+    }
+
+    private sealed class RecordReader<T> : IRecordReader
+    {
+        public Decision Read(string name, JsonElement value)
+        {
+            var record = value.Deserialize<T>() ?? throw new ValidationException($"Missing '{name}'.");
+            foreach (var field in value.EnumerateObject())
+            {
+                var actual = typeof(T).GetProperty(field.Name)?.GetValue(record) as string;
+                if (actual != field.Value.GetString())
+                {
+                    throw new ValidationException($"The binding for '{name}.{field.Name}' did not preserve the supplied value.");
+                }
+            }
+
+            return new Decision<T>(new FactKey<T>(name), record);
+        }
     }
 }

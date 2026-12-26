@@ -1,5 +1,4 @@
 using FlowBatyr;
-using FlowBatyr.Files;
 using FocusBatyr;
 
 internal sealed record Screen(
@@ -18,7 +17,7 @@ internal sealed record Display(Guid Id, string Name, string? Author, string? Val
 
 internal sealed record Outcome(string State, Fact<string>? Answer, string? Notice = null);
 
-internal sealed class Conversation(IServiceScope services, FlowFile file) : IAsyncDisposable
+internal sealed class Conversation(IServiceScope services, PreparedFlow prepared) : IAsyncDisposable
 {
     private readonly Scope turn = services.ServiceProvider.GetRequiredService<Scope>();
     private readonly Flow flow = services.ServiceProvider.GetRequiredService<Flow>();
@@ -29,7 +28,7 @@ internal sealed class Conversation(IServiceScope services, FlowFile file) : IAsy
 
     internal async Task<Fact<string>> StartAsync(string text, string? price, IEnumerable<Message> history)
     {
-        await file.OpenAsync(turn);
+        await prepared.OpenAsync(turn);
         foreach (var message in history)
         {
             turn.Import(message.Version);
@@ -47,7 +46,7 @@ internal sealed class Conversation(IServiceScope services, FlowFile file) : IAsy
 
     private async Task<Outcome> RunAsync()
     {
-        var result = await flow.RunAsync(turn, file.Plan, turn.Token);
+        var result = await flow.RunAsync(turn, prepared.Plan, turn.Token);
         var failed = result.Calls.FirstOrDefault(c => c.State == CallState.Failed);
         return new Outcome(result.State.ToString(), result.Answer as Fact<string>, Failure(failed));
     }
@@ -90,7 +89,7 @@ internal sealed class Conversation(IServiceScope services, FlowFile file) : IAsy
 
     private async Task<Outcome> ReviewAsync(Fact<string> draft)
     {
-        var call = await flow.CallAsync(turn, file.Plan, "supervisor", turn.Token);
+        var call = await flow.CallAsync(turn, prepared.Plan, "supervisor", turn.Token);
         return call.ReviewOf(draft) switch
         {
             { Approved: true } => new Outcome("Settled", draft),
@@ -164,7 +163,7 @@ internal sealed class Conversation(IServiceScope services, FlowFile file) : IAsy
             var text = source switch
             {
                 null => input.Id == Guid.Empty ? "Empty at the time" : "Outside this turn",
-                Fact<string> line when line.Name != FlowFile.TextFact.Name => line.Value ?? "Withdrawn",
+                Fact<string> line when line.Name != PreparedFlow.TextFact.Name => line.Value ?? "Withdrawn",
                 Fact<Review> decision => decision.Value?.Comment ?? "Reviewed",
                 _ => "Presentation rule"
             };

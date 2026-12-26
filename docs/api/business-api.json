@@ -54,6 +54,34 @@
       "operations": [
         {
           "node": {
+            "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiServices.AddFlowBatyrAi(Microsoft.Extensions.DependencyInjection.IServiceCollection)",
+            "name": "AddFlowBatyrAi",
+            "summary": "Enables model specialists declared in a flow definition.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr.Ai/AiServices.cs"
+          },
+          "parameters": [
+            {
+              "name": "services",
+              "type": {
+                "name": "IServiceCollection",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "IServiceCollection",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FlowBatyr.Ai|M:FlowBatyr.Ai.AiServices.AddAiSpecialist``1(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String,System.String,System.String,Microsoft.Extensions.AI.ChatOptions,System.Collections.Generic.IReadOnlyList{FocusBatyr.FactKey})",
             "name": "AddAiSpecialist&lt;T&gt;",
             "summary": "Asks for a structured decision. The type description supplies the default instruction.",
@@ -721,16 +749,16 @@
       "node": {
         "id": "A:FlowBatyr.Files|T:FlowBatyr.Files.FlowFile",
         "name": "FlowFile",
-        "summary": "A plan, its desk cards and the exact YAML that defines them.",
+        "summary": "Reads English or Russian YAML into a portable flow definition.",
         "remarks": "",
         "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
       },
       "operations": [
         {
           "node": {
-            "id": "A:FlowBatyr.Files|M:FlowBatyr.Files.FlowFile.Read(System.String,System.Type[])",
+            "id": "A:FlowBatyr.Files|M:FlowBatyr.Files.FlowFile.Read(System.String)",
             "name": "Read",
-            "summary": "Reads a plan with text or option facts and the specified floor types.",
+            "summary": "Reads the document structure and preserves the original source for diagnostics.",
             "remarks": "",
             "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
           },
@@ -743,25 +771,11 @@
                 "suffix": ""
               },
               "description": ""
-            },
-            {
-              "name": "floors",
-              "type": {
-                "name": "",
-                "arguments": [
-                  {
-                    "name": "Type",
-                    "arguments": [],
-                    "suffix": ""
-                  }
-                ],
-                "suffix": "[]"
-              },
-              "description": ""
             }
           ],
           "returnType": {
-            "name": "FlowFile",
+            "name": "FlowDefinition",
+            "modelId": "A:FlowBatyr|T:FlowBatyr.FlowDefinition",
             "arguments": [],
             "suffix": ""
           },
@@ -769,171 +783,27 @@
           "requirements": [
             {
               "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_record_needs_a_binding_with_the_declared_fields",
-                "name": "A_record_needs_a_binding_with_the_declared_fields",
-                "summary": "F13. `Fields` needs a compatible typed key at read time. An absent or incompatible binding reports the fact name and line.",
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.A_draft_can_be_read_before_its_roles_types_and_templates_are_resolved",
+                "name": "A_draft_can_be_read_before_its_roles_types_and_templates_are_resolved",
+                "summary": "F23. `FlowFile.Read` returns a definition without resolving names, binding types, checking templates or building a plan.",
                 "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_editor_rejects_old_steps_and_invalid_leads_before_execution",
-                "name": "The_editor_rejects_old_steps_and_invalid_leads_before_execution",
-                "summary": "F14. `FlowFile.Read` rejects obsolete plan words, mixed commands, invalid review settings and a lead before the end of the plan.",
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.Unsupported_words_and_malformed_commands_are_reported_before_building",
+                "name": "Unsupported_words_and_malformed_commands_are_reported_before_building",
+                "summary": "F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.",
                 "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_reviewer_checks_each_draft_and_the_lead_sees_the_rejection_comment",
-                "name": "The_reviewer_checks_each_draft_and_the_lead_sees_the_rejection_comment",
-                "summary": "F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_rejection_without_a_comment_still_asks_the_lead_to_revise",
-                "name": "A_rejection_without_a_comment_still_asks_the_lead_to_revise",
-                "summary": "F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_plan_cannot_use_another_files_instruction",
-                "name": "A_plan_cannot_use_another_files_instruction",
-                "summary": "F18. A model specialist refuses to use a different file's instruction even if there are no cards to display.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_optional_record_and_an_optional_list_have_independent_null_branches",
-                "name": "An_optional_record_and_an_optional_list_have_independent_null_branches",
-                "summary": "F19. Optional records and lists have a schema with two alternatives, the full value or null. A null answer writes no decision.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_empty_required_selection_cannot_save_an_earlier_decision",
-                "name": "An_empty_required_selection_cannot_save_an_earlier_decision",
-                "summary": "F20. A required `Several` answer needs at least one allowed option. The schema and answer validation enforce the same minimum before any decision is written.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_editor_identifies_a_card_hidden_inside_a_field_option",
-                "name": "The_editor_identifies_a_card_hidden_inside_a_field_option",
-                "summary": "F21. `FlowFile.Read` reports a role template inside a field option at its source line instead of silently dropping it.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_read_only_price_field_cannot_silently_lose_the_models_decision",
-                "name": "A_read_only_price_field_cannot_silently_lose_the_models_decision",
-                "summary": "F22. The file rejects a model record if deserialization loses a supplied field. No part of that answer is written.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_lead_and_reviewer_repeat_without_reopening_the_stockroom",
-                "name": "The_lead_and_reviewer_repeat_without_reopening_the_stockroom",
-                "summary": "F1. `FlowFile.Read` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_registered_clerk_a_model_and_a_person_share_one_plan",
-                "name": "A_registered_clerk_a_model_and_a_person_share_one_plan",
-                "summary": "F3. A role with `How` uses the file's model. Other roles use the application's named specialists, including specialists that write nothing.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.An_option_replaces_general_words_and_unaddressed_cards_stay_hidden",
-                "name": "An_option_replaces_general_words_and_unaddressed_cards_stay_hidden",
-                "summary": "F4. `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words",
-                "name": "The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words",
-                "summary": "F5. A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes",
-                "name": "Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes",
-                "summary": "F6. Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Selected_options_are_presented_once_each_in_selection_order",
-                "name": "Selected_options_are_presented_once_each_in_selection_order",
-                "summary": "F7. `Several` accepts a list of allowed codes and presents the selected options in order without duplicates.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.One_review_can_include_a_note_or_leave_it_out",
-                "name": "One_review_can_include_a_note_or_leave_it_out",
-                "summary": "F8. A model can supply several typed decisions in one answer, omitting optional decisions.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards",
-                "name": "The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards",
-                "summary": "F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_worker_cannot_read_an_extra_output_of_its_peer",
-                "name": "A_worker_cannot_read_an_extra_output_of_its_peer",
-                "summary": "F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
               }
             },
             {
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Duplicate_names_point_to_the_second_line",
                 "name": "Duplicate_names_point_to_the_second_line",
-                "summary": "F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
+                "summary": "F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
               }
@@ -942,7 +812,7 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Tabs_are_invalid_indentation",
                 "name": "Tabs_are_invalid_indentation",
-                "summary": "F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
+                "summary": "F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
               }
@@ -951,507 +821,12 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_colon_in_plain_text_needs_quotes",
                 "name": "A_colon_in_plain_text_needs_quotes",
-                "summary": "F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_model_decision_keeps_the_original_file_reference_even_without_cards",
-                "name": "A_model_decision_keeps_the_original_file_reference_even_without_cards",
-                "summary": "F10. Each file-based model decision cites the exact version of `FlowFile.Text` even if no cards were shown. Editing another copy cannot replace the original decision's references.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_Russian_dealership_plan_uses_the_same_runner",
-                "name": "The_Russian_dealership_plan_uses_the_same_runner",
-                "summary": "F11. English and Russian plan words use the same runner and typed field bindings.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Concurrent_files_keep_their_own_models_instructions_and_cards",
-                "name": "Concurrent_files_keep_their_own_models_instructions_and_cards",
-                "summary": "F12. Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards.",
+                "summary": "F24. `FlowFile.Read` reports malformed YAML, duplicate keys, unsupported words and invalid document shapes with source lines.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
               }
             }
           ],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FlowBatyr.Files|M:FlowBatyr.Files.FlowFile.Read(System.String,System.Collections.Generic.IReadOnlyList{FocusBatyr.FactKey},System.Type[])",
-            "name": "Read",
-            "summary": "Reads a plan with typed keys for records declared using Fields.",
-            "remarks": "",
-            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
-          },
-          "parameters": [
-            {
-              "name": "text",
-              "type": {
-                "name": "string",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": ""
-            },
-            {
-              "name": "bindings",
-              "type": {
-                "name": "IReadOnlyList",
-                "arguments": [
-                  {
-                    "name": "FactKey",
-                    "arguments": [],
-                    "suffix": ""
-                  }
-                ],
-                "suffix": ""
-              },
-              "description": ""
-            },
-            {
-              "name": "floors",
-              "type": {
-                "name": "",
-                "arguments": [
-                  {
-                    "name": "Type",
-                    "arguments": [],
-                    "suffix": ""
-                  }
-                ],
-                "suffix": "[]"
-              },
-              "description": ""
-            }
-          ],
-          "returnType": {
-            "name": "FlowFile",
-            "arguments": [],
-            "suffix": ""
-          },
-          "returns": "",
-          "requirements": [
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_record_needs_a_binding_with_the_declared_fields",
-                "name": "A_record_needs_a_binding_with_the_declared_fields",
-                "summary": "F13. `Fields` needs a compatible typed key at read time. An absent or incompatible binding reports the fact name and line.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_editor_rejects_old_steps_and_invalid_leads_before_execution",
-                "name": "The_editor_rejects_old_steps_and_invalid_leads_before_execution",
-                "summary": "F14. `FlowFile.Read` rejects obsolete plan words, mixed commands, invalid review settings and a lead before the end of the plan.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_reviewer_checks_each_draft_and_the_lead_sees_the_rejection_comment",
-                "name": "The_reviewer_checks_each_draft_and_the_lead_sees_the_rejection_comment",
-                "summary": "F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_rejection_without_a_comment_still_asks_the_lead_to_revise",
-                "name": "A_rejection_without_a_comment_still_asks_the_lead_to_revise",
-                "summary": "F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_plan_cannot_use_another_files_instruction",
-                "name": "A_plan_cannot_use_another_files_instruction",
-                "summary": "F18. A model specialist refuses to use a different file's instruction even if there are no cards to display.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_optional_record_and_an_optional_list_have_independent_null_branches",
-                "name": "An_optional_record_and_an_optional_list_have_independent_null_branches",
-                "summary": "F19. Optional records and lists have a schema with two alternatives, the full value or null. A null answer writes no decision.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_empty_required_selection_cannot_save_an_earlier_decision",
-                "name": "An_empty_required_selection_cannot_save_an_earlier_decision",
-                "summary": "F20. A required `Several` answer needs at least one allowed option. The schema and answer validation enforce the same minimum before any decision is written.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_editor_identifies_a_card_hidden_inside_a_field_option",
-                "name": "The_editor_identifies_a_card_hidden_inside_a_field_option",
-                "summary": "F21. `FlowFile.Read` reports a role template inside a field option at its source line instead of silently dropping it.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_read_only_price_field_cannot_silently_lose_the_models_decision",
-                "name": "A_read_only_price_field_cannot_silently_lose_the_models_decision",
-                "summary": "F22. The file rejects a model record if deserialization loses a supplied field. No part of that answer is written.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_lead_and_reviewer_repeat_without_reopening_the_stockroom",
-                "name": "The_lead_and_reviewer_repeat_without_reopening_the_stockroom",
-                "summary": "F1. `FlowFile.Read` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_registered_clerk_a_model_and_a_person_share_one_plan",
-                "name": "A_registered_clerk_a_model_and_a_person_share_one_plan",
-                "summary": "F3. A role with `How` uses the file's model. Other roles use the application's named specialists, including specialists that write nothing.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.An_option_replaces_general_words_and_unaddressed_cards_stay_hidden",
-                "name": "An_option_replaces_general_words_and_unaddressed_cards_stay_hidden",
-                "summary": "F4. `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words",
-                "name": "The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words",
-                "summary": "F5. A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes",
-                "name": "Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes",
-                "summary": "F6. Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Selected_options_are_presented_once_each_in_selection_order",
-                "name": "Selected_options_are_presented_once_each_in_selection_order",
-                "summary": "F7. `Several` accepts a list of allowed codes and presents the selected options in order without duplicates.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.One_review_can_include_a_note_or_leave_it_out",
-                "name": "One_review_can_include_a_note_or_leave_it_out",
-                "summary": "F8. A model can supply several typed decisions in one answer, omitting optional decisions.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards",
-                "name": "The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards",
-                "summary": "F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_worker_cannot_read_an_extra_output_of_its_peer",
-                "name": "A_worker_cannot_read_an_extra_output_of_its_peer",
-                "summary": "F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Duplicate_names_point_to_the_second_line",
-                "name": "Duplicate_names_point_to_the_second_line",
-                "summary": "F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Tabs_are_invalid_indentation",
-                "name": "Tabs_are_invalid_indentation",
-                "summary": "F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_colon_in_plain_text_needs_quotes",
-                "name": "A_colon_in_plain_text_needs_quotes",
-                "summary": "F9. `FlowFile.Read` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_model_decision_keeps_the_original_file_reference_even_without_cards",
-                "name": "A_model_decision_keeps_the_original_file_reference_even_without_cards",
-                "summary": "F10. Each file-based model decision cites the exact version of `FlowFile.Text` even if no cards were shown. Editing another copy cannot replace the original decision's references.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_Russian_dealership_plan_uses_the_same_runner",
-                "name": "The_Russian_dealership_plan_uses_the_same_runner",
-                "summary": "F11. English and Russian plan words use the same runner and typed field bindings.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Concurrent_files_keep_their_own_models_instructions_and_cards",
-                "name": "Concurrent_files_keep_their_own_models_instructions_and_cards",
-                "summary": "F12. Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            }
-          ],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FlowBatyr.Files|M:FlowBatyr.Files.FlowFile.OpenAsync(FocusBatyr.Scope)",
-            "name": "OpenAsync",
-            "summary": "Prepares imports and projections on an opened turn before its first desk.",
-            "remarks": "",
-            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
-          },
-          "parameters": [
-            {
-              "name": "scope",
-              "type": {
-                "name": "Scope",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": ""
-            }
-          ],
-          "returnType": {
-            "name": "Task",
-            "arguments": [],
-            "suffix": ""
-          },
-          "returns": "",
-          "requirements": [
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_sales_prompt_opens_only_its_own_inputs_and_keeps_both_messages",
-                "name": "The_sales_prompt_opens_only_its_own_inputs_and_keeps_both_messages",
-                "summary": "F16. `FlowFile.OpenAsync` leaves application imports open. Model preparation opens only its declared cards and records the exact accumulated versions shown.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_invalid_floor_path_fails_before_importing_a_file_value",
-                "name": "An_invalid_floor_path_fails_before_importing_a_file_value",
-                "summary": "F17. `FlowFile.OpenAsync` can open a path from a run root. Invalid floor paths fail before any file value is imported.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages",
-                "name": "Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages",
-                "summary": "F2. `FlowFile.OpenAsync` imports file values on their declared floors and prepares accumulating inputs before a desk opens.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            }
-          ],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FlowBatyr.Files|M:FlowBatyr.Files.FlowFile.OpenAsync(FocusBatyr.Scope,FocusBatyr.IFloor[])",
-            "name": "OpenAsync",
-            "summary": "Opens a path in one run and imports file values on the corresponding floors.",
-            "remarks": "",
-            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
-          },
-          "parameters": [
-            {
-              "name": "root",
-              "type": {
-                "name": "Scope",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": ""
-            },
-            {
-              "name": "path",
-              "type": {
-                "name": "",
-                "arguments": [
-                  {
-                    "name": "IFloor",
-                    "arguments": [],
-                    "suffix": ""
-                  }
-                ],
-                "suffix": "[]"
-              },
-              "description": ""
-            }
-          ],
-          "returnType": {
-            "name": "Task",
-            "arguments": [
-              {
-                "name": "Scope",
-                "arguments": [],
-                "suffix": ""
-              }
-            ],
-            "suffix": ""
-          },
-          "returns": "",
-          "requirements": [
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_sales_prompt_opens_only_its_own_inputs_and_keeps_both_messages",
-                "name": "The_sales_prompt_opens_only_its_own_inputs_and_keeps_both_messages",
-                "summary": "F16. `FlowFile.OpenAsync` leaves application imports open. Model preparation opens only its declared cards and records the exact accumulated versions shown.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_invalid_floor_path_fails_before_importing_a_file_value",
-                "name": "An_invalid_floor_path_fails_before_importing_a_file_value",
-                "summary": "F17. `FlowFile.OpenAsync` can open a path from a run root. Invalid floor paths fail before any file value is imported.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages",
-                "name": "Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages",
-                "summary": "F2. `FlowFile.OpenAsync` imports file values on their declared floors and prepares accumulating inputs before a desk opens.",
-                "remarks": "",
-                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
-              }
-            }
-          ],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFile.Plan",
-            "name": "Plan",
-            "summary": "The plan can run on any turn prepared for this file.",
-            "remarks": "",
-            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
-          },
-          "parameters": [],
-          "returnType": {
-            "name": "CasePlan",
-            "arguments": [],
-            "suffix": ""
-          },
-          "returns": "",
-          "requirements": [],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFile.Text",
-            "name": "Text",
-            "summary": "The original file text.",
-            "remarks": "",
-            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
-          },
-          "parameters": [],
-          "returnType": {
-            "name": "string",
-            "arguments": [],
-            "suffix": ""
-          },
-          "returns": "",
-          "requirements": [],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFile.TextFact",
-            "name": "TextFact",
-            "summary": "The version of the file used by a model decision.",
-            "remarks": "",
-            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
-          },
-          "parameters": [],
-          "returnType": {
-            "name": "FactKey",
-            "arguments": [
-              {
-                "name": "string",
-                "arguments": [],
-                "suffix": ""
-              }
-            ],
-            "suffix": ""
-          },
-          "returns": "",
-          "requirements": [],
           "raises": []
         }
       ],
@@ -1463,7 +838,7 @@
       "node": {
         "id": "A:FlowBatyr.Files|T:FlowBatyr.Files.FlowFileException",
         "name": "FlowFileException",
-        "summary": "The file could not be turned into a plan.",
+        "summary": "The input does not match the YAML document format.",
         "remarks": "",
         "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
       },
@@ -1472,7 +847,7 @@
           "node": {
             "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFileException.Errors",
             "name": "Errors",
-            "summary": "All problems found while reading the file.",
+            "summary": "Format problems with one-based source lines.",
             "remarks": "",
             "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
           },
@@ -1481,8 +856,8 @@
             "name": "IReadOnlyList",
             "arguments": [
               {
-                "name": "FlowFileError",
-                "modelId": "A:FlowBatyr.Files|T:FlowBatyr.Files.FlowFileError",
+                "name": "FlowError",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.FlowError",
                 "arguments": [],
                 "suffix": ""
               }
@@ -1549,6 +924,525 @@
           },
           "returns": "",
           "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.Flow.Build(FlowBatyr.FlowDefinition,System.Type[])",
+            "name": "Build",
+            "summary": "Builds a plan from a definition with text or option facts.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/Flow.cs"
+          },
+          "parameters": [
+            {
+              "name": "definition",
+              "type": {
+                "name": "FlowDefinition",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.FlowDefinition",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "floors",
+              "type": {
+                "name": "",
+                "arguments": [
+                  {
+                    "name": "Type",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "[]"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "PreparedFlow",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.A_programmatic_specialist_uses_the_same_cards_from_code_and_from_a_file",
+                "name": "A_programmatic_specialist_uses_the_same_cards_from_code_and_from_a_file",
+                "summary": "F25. `Flow.Build` accepts a definition created in code. Application specialists can use initial values and projections without model services.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.A_specialist_cannot_claim_the_shared_audience",
+                "name": "A_specialist_cannot_claim_the_shared_audience",
+                "summary": "F28. The shared card audience `everyone` is reserved. A specialist cannot claim that name.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.Required_initial_selections_cannot_be_empty",
+                "name": "Required_initial_selections_cannot_be_empty",
+                "summary": "F20. A required `Several` selection needs at least one allowed option. Initial values, the schema and answer validation enforce the same minimum before any decision is written.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_record_needs_a_binding_with_the_declared_fields",
+                "name": "A_record_needs_a_binding_with_the_declared_fields",
+                "summary": "F13. `Fields` needs a compatible typed key when the plan is built. An absent or incompatible binding reports the fact name and line.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.Building_rejects_invalid_commands_and_leads_before_execution",
+                "name": "Building_rejects_invalid_commands_and_leads_before_execution",
+                "summary": "F14. `Flow.Build` rejects mixed commands, invalid review settings and a lead before the end of the plan.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_reviewer_checks_each_draft_and_the_lead_sees_the_rejection_comment",
+                "name": "The_reviewer_checks_each_draft_and_the_lead_sees_the_rejection_comment",
+                "summary": "F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_rejection_without_a_comment_still_asks_the_lead_to_revise",
+                "name": "A_rejection_without_a_comment_still_asks_the_lead_to_revise",
+                "summary": "F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_plan_cannot_use_another_files_instruction",
+                "name": "A_plan_cannot_use_another_files_instruction",
+                "summary": "F18. A model specialist refuses to use a different file's instruction even if there are no cards to display.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_optional_record_and_an_optional_list_have_independent_null_branches",
+                "name": "An_optional_record_and_an_optional_list_have_independent_null_branches",
+                "summary": "F19. Optional records and lists have a schema with two alternatives, the full value or null. A null answer writes no decision.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_empty_required_selection_cannot_save_an_earlier_decision",
+                "name": "An_empty_required_selection_cannot_save_an_earlier_decision",
+                "summary": "F20. A required `Several` selection needs at least one allowed option. Initial values, the schema and answer validation enforce the same minimum before any decision is written.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_editor_identifies_a_card_hidden_inside_a_field_option",
+                "name": "The_editor_identifies_a_card_hidden_inside_a_field_option",
+                "summary": "F21. `Flow.Build` reports a role template inside a field option at its source line instead of silently dropping it.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_read_only_price_field_cannot_silently_lose_the_models_decision",
+                "name": "A_read_only_price_field_cannot_silently_lose_the_models_decision",
+                "summary": "F22. The model adapter rejects a model record if deserialization loses a supplied field. No part of that answer is written.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_lead_and_reviewer_repeat_without_reopening_the_stockroom",
+                "name": "The_lead_and_reviewer_repeat_without_reopening_the_stockroom",
+                "summary": "F1. `Flow.Build` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_registered_clerk_a_model_and_a_person_share_one_plan",
+                "name": "A_registered_clerk_a_model_and_a_person_share_one_plan",
+                "summary": "F3. `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.An_option_replaces_general_words_and_unaddressed_cards_stay_hidden",
+                "name": "An_option_replaces_general_words_and_unaddressed_cards_stay_hidden",
+                "summary": "F4. `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words",
+                "name": "The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words",
+                "summary": "F5. A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes",
+                "name": "Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes",
+                "summary": "F6. Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Selected_options_are_presented_once_each_in_selection_order",
+                "name": "Selected_options_are_presented_once_each_in_selection_order",
+                "summary": "F7. `Several` accepts a list of allowed codes and presents the selected options in order without duplicates.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.One_review_can_include_a_note_or_leave_it_out",
+                "name": "One_review_can_include_a_note_or_leave_it_out",
+                "summary": "F8. A model can supply several typed decisions in one answer, omitting optional decisions.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards",
+                "name": "The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards",
+                "summary": "F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_worker_cannot_read_an_extra_output_of_its_peer",
+                "name": "A_worker_cannot_read_an_extra_output_of_its_peer",
+                "summary": "F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_Russian_dealership_plan_uses_the_same_runner",
+                "name": "The_Russian_dealership_plan_uses_the_same_runner",
+                "summary": "F11. English and Russian plan words use the same runner and typed field bindings.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Concurrent_files_keep_their_own_models_instructions_and_cards",
+                "name": "Concurrent_files_keep_their_own_models_instructions_and_cards",
+                "summary": "F12. Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.Flow.Build(FlowBatyr.FlowDefinition,System.Collections.Generic.IReadOnlyList{FocusBatyr.FactKey},System.Type[])",
+            "name": "Build",
+            "summary": "Builds a plan with typed keys for facts that declare fields.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/Flow.cs"
+          },
+          "parameters": [
+            {
+              "name": "definition",
+              "type": {
+                "name": "FlowDefinition",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.FlowDefinition",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "bindings",
+              "type": {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "FactKey",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "floors",
+              "type": {
+                "name": "",
+                "arguments": [
+                  {
+                    "name": "Type",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "[]"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "PreparedFlow",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.A_programmatic_specialist_uses_the_same_cards_from_code_and_from_a_file",
+                "name": "A_programmatic_specialist_uses_the_same_cards_from_code_and_from_a_file",
+                "summary": "F25. `Flow.Build` accepts a definition created in code. Application specialists can use initial values and projections without model services.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.A_specialist_cannot_claim_the_shared_audience",
+                "name": "A_specialist_cannot_claim_the_shared_audience",
+                "summary": "F28. The shared card audience `everyone` is reserved. A specialist cannot claim that name.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.Required_initial_selections_cannot_be_empty",
+                "name": "Required_initial_selections_cannot_be_empty",
+                "summary": "F20. A required `Several` selection needs at least one allowed option. Initial values, the schema and answer validation enforce the same minimum before any decision is written.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_record_needs_a_binding_with_the_declared_fields",
+                "name": "A_record_needs_a_binding_with_the_declared_fields",
+                "summary": "F13. `Fields` needs a compatible typed key when the plan is built. An absent or incompatible binding reports the fact name and line.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.Building_rejects_invalid_commands_and_leads_before_execution",
+                "name": "Building_rejects_invalid_commands_and_leads_before_execution",
+                "summary": "F14. `Flow.Build` rejects mixed commands, invalid review settings and a lead before the end of the plan.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_reviewer_checks_each_draft_and_the_lead_sees_the_rejection_comment",
+                "name": "The_reviewer_checks_each_draft_and_the_lead_sees_the_rejection_comment",
+                "summary": "F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_rejection_without_a_comment_still_asks_the_lead_to_revise",
+                "name": "A_rejection_without_a_comment_still_asks_the_lead_to_revise",
+                "summary": "F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_plan_cannot_use_another_files_instruction",
+                "name": "A_plan_cannot_use_another_files_instruction",
+                "summary": "F18. A model specialist refuses to use a different file's instruction even if there are no cards to display.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_optional_record_and_an_optional_list_have_independent_null_branches",
+                "name": "An_optional_record_and_an_optional_list_have_independent_null_branches",
+                "summary": "F19. Optional records and lists have a schema with two alternatives, the full value or null. A null answer writes no decision.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_empty_required_selection_cannot_save_an_earlier_decision",
+                "name": "An_empty_required_selection_cannot_save_an_earlier_decision",
+                "summary": "F20. A required `Several` selection needs at least one allowed option. Initial values, the schema and answer validation enforce the same minimum before any decision is written.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_editor_identifies_a_card_hidden_inside_a_field_option",
+                "name": "The_editor_identifies_a_card_hidden_inside_a_field_option",
+                "summary": "F21. `Flow.Build` reports a role template inside a field option at its source line instead of silently dropping it.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.A_read_only_price_field_cannot_silently_lose_the_models_decision",
+                "name": "A_read_only_price_field_cannot_silently_lose_the_models_decision",
+                "summary": "F22. The model adapter rejects a model record if deserialization loses a supplied field. No part of that answer is written.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_lead_and_reviewer_repeat_without_reopening_the_stockroom",
+                "name": "The_lead_and_reviewer_repeat_without_reopening_the_stockroom",
+                "summary": "F1. `Flow.Build` builds one `CasePlan` with explicit calls, parallel groups and a final lead. A review retries only the lead and reviewer up to the specified attempt limit.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_registered_clerk_a_model_and_a_person_share_one_plan",
+                "name": "A_registered_clerk_a_model_and_a_person_share_one_plan",
+                "summary": "F3. `AddFlowBatyrAi` supplies roles with `How` using the model selected in the definition. Other roles use the application's named specialists, including specialists that write nothing.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.An_option_replaces_general_words_and_unaddressed_cards_stay_hidden",
+                "name": "An_option_replaces_general_words_and_unaddressed_cards_stay_hidden",
+                "summary": "F4. `Seen` determines which cards reach a model and in what file order. Option-specific words override the general template. Raw sources and the file text stay out of the prompt.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words",
+                "name": "The_supervisor_reads_the_sales_card_and_loses_it_when_sales_has_no_words",
+                "summary": "F5. A template can show a value, selected fields and the text another role would see. A missing referenced card hides the dependent card.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes",
+                "name": "Both_fact_and_field_options_guide_the_model_and_reject_invalid_codes",
+                "summary": "F6. Fact and field options appear in the model's instructions and schema. Invalid codes are rejected before writing any part of the answer.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Selected_options_are_presented_once_each_in_selection_order",
+                "name": "Selected_options_are_presented_once_each_in_selection_order",
+                "summary": "F7. `Several` accepts a list of allowed codes and presents the selected options in order without duplicates.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.One_review_can_include_a_note_or_leave_it_out",
+                "name": "One_review_can_include_a_note_or_leave_it_out",
+                "summary": "F8. A model can supply several typed decisions in one answer, omitting optional decisions.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards",
+                "name": "The_editor_reports_independent_mistakes_with_their_lines_and_rejects_circular_cards",
+                "summary": "F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_worker_cannot_read_an_extra_output_of_its_peer",
+                "name": "A_worker_cannot_read_an_extra_output_of_its_peer",
+                "summary": "F9. `Flow.Build` reports independent mistakes with their source lines, including unknown names, invalid sources, circular templates and dependencies between parallel roles.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.The_Russian_dealership_plan_uses_the_same_runner",
+                "name": "The_Russian_dealership_plan_uses_the_same_runner",
+                "summary": "F11. English and Russian plan words use the same runner and typed field bindings.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Concurrent_files_keep_their_own_models_instructions_and_cards",
+                "name": "Concurrent_files_keep_their_own_models_instructions_and_cards",
+                "summary": "F12. Concurrent runs of different files with matching role and fact names keep separate models, instructions and cards.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            }
+          ],
           "raises": []
         },
         {
@@ -2193,6 +2087,15 @@
             },
             {
               "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.A_missing_model_adapter_stops_the_plan_before_intake",
+                "name": "A_missing_model_adapter_stops_the_plan_before_intake",
+                "summary": "F27. Before starting a plan, `Flow.RunAsync` checks that model roles have an adapter registered with `AddFlowBatyrAi`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.GuardRequirements.A_missing_reviewer_is_detected_before_resolving_the_author",
                 "name": "A_missing_reviewer_is_detected_before_resolving_the_author",
                 "summary": "P6. The runner checks every role, including the reviewer, before starting any paid work and without creating specialists.",
@@ -2343,6 +2246,271 @@
           "returnType": {
             "name": "IServiceCollection",
             "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "FlowDefinitionException",
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FlowDefinitionException",
+        "name": "FlowDefinitionException",
+        "summary": "The supplied definition cannot be built into a plan.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowError.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowDefinitionException.Errors",
+            "name": "Errors",
+            "summary": "Problems found while building the plan.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowError.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "FlowError",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.FlowError",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "PreparedFlow",
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.PreparedFlow",
+        "name": "PreparedFlow",
+        "summary": "A validated plan with the imports and projections needed to open a turn.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/PreparedFlow.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.PreparedFlow.OpenAsync(FocusBatyr.Scope)",
+            "name": "OpenAsync",
+            "summary": "Prepares imports and projections on an opened turn before its first desk.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/PreparedFlow.cs"
+          },
+          "parameters": [
+            {
+              "name": "scope",
+              "type": {
+                "name": "Scope",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_sales_prompt_opens_only_its_own_inputs_and_keeps_both_messages",
+                "name": "The_sales_prompt_opens_only_its_own_inputs_and_keeps_both_messages",
+                "summary": "F16. `PreparedFlow.OpenAsync` leaves application imports open. Model preparation opens only its declared cards and records the exact accumulated versions shown.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_invalid_floor_path_fails_before_importing_a_file_value",
+                "name": "An_invalid_floor_path_fails_before_importing_a_file_value",
+                "summary": "F17. `PreparedFlow.OpenAsync` can open a path from a run root. Invalid floor paths fail before any file value is imported.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages",
+                "name": "Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages",
+                "summary": "F2. `PreparedFlow.OpenAsync` imports file values on their declared floors and prepares accumulating inputs before a desk opens.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.PreparedFlow.OpenAsync(FocusBatyr.Scope,FocusBatyr.IFloor[])",
+            "name": "OpenAsync",
+            "summary": "Opens a path in one run and imports initial values on the corresponding floors.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/PreparedFlow.cs"
+          },
+          "parameters": [
+            {
+              "name": "root",
+              "type": {
+                "name": "Scope",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "path",
+              "type": {
+                "name": "",
+                "arguments": [
+                  {
+                    "name": "IFloor",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "[]"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Scope",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.The_sales_prompt_opens_only_its_own_inputs_and_keeps_both_messages",
+                "name": "The_sales_prompt_opens_only_its_own_inputs_and_keeps_both_messages",
+                "summary": "F16. `PreparedFlow.OpenAsync` leaves application imports open. Model preparation opens only its declared cards and records the exact accumulated versions shown.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileBindingRequirements.An_invalid_floor_path_fails_before_importing_a_file_value",
+                "name": "An_invalid_floor_path_fails_before_importing_a_file_value",
+                "summary": "F17. `PreparedFlow.OpenAsync` can open a path from a run root. Invalid floor paths fail before any file value is imported.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileBindingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages",
+                "name": "Opening_a_file_places_values_on_their_floors_and_keeps_accumulating_messages",
+                "summary": "F2. `PreparedFlow.OpenAsync` imports file values on their declared floors and prepares accumulating inputs before a desk opens.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.PreparedFlow.Plan",
+            "name": "Plan",
+            "summary": "The plan can run on any turn prepared for this definition.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/PreparedFlow.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "CasePlan",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.PreparedFlow.Text",
+            "name": "Text",
+            "summary": "The original source or the serialized definition when created or changed in code.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/PreparedFlow.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.DefinitionRequirements.An_edit_in_code_cannot_cite_the_unmodified_document",
+                "name": "An_edit_in_code_cannot_cite_the_unmodified_document",
+                "summary": "F26. Unchanged definitions retain their original source text. A definition edited in code uses its own content for decisions and projections.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FileRequirements.A_model_decision_keeps_the_original_file_reference_even_without_cards",
+                "name": "A_model_decision_keeps_the_original_file_reference_even_without_cards",
+                "summary": "F10. Each file-based model decision cites the exact version of `PreparedFlow.Text` even if no cards were shown. Editing another copy cannot replace the original decision's references.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FileRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.PreparedFlow.TextFact",
+            "name": "TextFact",
+            "summary": "The version of the definition used by a model decision.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/PreparedFlow.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "FactKey",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
             "suffix": ""
           },
           "returns": "",
@@ -2811,21 +2979,96 @@
     },
     {
       "node": {
-        "id": "A:FlowBatyr.Files|T:FlowBatyr.Files.FlowFileError",
-        "name": "FlowFileError",
-        "summary": "A problem on a one-based line in the file.",
+        "id": "A:FlowBatyr|T:FlowBatyr.CardDefinition",
+        "name": "CardDefinition",
+        "summary": "Text shown to a named specialist or to everyone.",
         "remarks": "",
-        "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+        "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
       },
       "isEnum": false,
       "properties": [
         {
           "node": {
-            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFileError.Line",
+            "id": "A:FlowBatyr|P:FlowBatyr.CardDefinition.Who",
+            "name": "Who",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.CardDefinition.Text",
+            "name": "Text",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.CardDefinition.Line",
             "name": "Line",
             "summary": "",
             "remarks": "",
-            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FactDefinition",
+        "name": "FactDefinition",
+        "summary": "A fact source, its possible values and its audience.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.Name",
+            "name": "Name",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.Line",
+            "name": "Line",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
           },
           "type": {
             "name": "int",
@@ -2836,11 +3079,469 @@
         },
         {
           "node": {
-            "id": "A:FlowBatyr.Files|P:FlowBatyr.Files.FlowFileError.Message",
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.By",
+            "name": "By",
+            "summary": "Specialist responsible for this decision.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.From",
+            "name": "From",
+            "summary": "Application source that supplies the value.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.Value",
+            "name": "Value",
+            "summary": "Initial constant, with one element for a scalar.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.Lives",
+            "name": "Lives",
+            "summary": "Floor alias for facts shared across child scopes.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.Accumulates",
+            "name": "Accumulates",
+            "summary": "Keep every version available to the desk.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "bool",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.Optional",
+            "name": "Optional",
+            "summary": "Allow the specialist to omit this decision.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "bool",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.Several",
+            "name": "Several",
+            "summary": "Accept a list of option codes.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "bool",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.Fields",
+            "name": "Fields",
+            "summary": "Public property names of a typed record.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.Seen",
+            "name": "Seen",
+            "summary": "Card templates by audience.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "CardDefinition",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.CardDefinition",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.Options",
+            "name": "Options",
+            "summary": "Permitted values for this fact.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "OptionDefinition",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.OptionDefinition",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FactDefinition.FieldOptions",
+            "name": "FieldOptions",
+            "summary": "Constraints on individual record fields.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "FieldOptions",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.FieldOptions",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FieldOptions",
+        "name": "FieldOptions",
+        "summary": "Allowed values for one field of a record.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FieldOptions.Field",
+            "name": "Field",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FieldOptions.Options",
+            "name": "Options",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "OptionDefinition",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.OptionDefinition",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FieldOptions.Line",
+            "name": "Line",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FloorDefinition",
+        "name": "FloorDefinition",
+        "summary": "A local name for a floor type supplied by the application.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FloorDefinition.Name",
+            "name": "Name",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FloorDefinition.TypeName",
+            "name": "TypeName",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FloorDefinition.Line",
+            "name": "Line",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FlowDefinition",
+        "name": "FlowDefinition",
+        "summary": "A portable description of a flow. Build it before opening a turn.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowDefinition.Floors",
+            "name": "Floors",
+            "summary": "Floor aliases resolved against the application types supplied to Build.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "FloorDefinition",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.FloorDefinition",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowDefinition.Specialists",
+            "name": "Specialists",
+            "summary": "Named roles available to the plan.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "SpecialistDefinition",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.SpecialistDefinition",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowDefinition.Facts",
+            "name": "Facts",
+            "summary": "Sources and decisions in card display order.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "FactDefinition",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.FactDefinition",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowDefinition.Plan",
+            "name": "Plan",
+            "summary": "Calls in execution order, optionally ending with a lead.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "PlanCommand",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.PlanCommand",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.FlowError",
+        "name": "FlowError",
+        "summary": "A problem in the source. Line zero denotes a definition supplied without locations.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowError.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowError.Line",
+            "name": "Line",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowError.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowError.Message",
             "name": "Message",
             "summary": "",
             "remarks": "",
-            "sourceFile": "../../src/FlowBatyr.Files/FlowFile.cs"
+            "sourceFile": "../../src/FlowBatyr/FlowError.cs"
           },
           "type": {
             "name": "string",
@@ -3007,6 +3708,220 @@
     },
     {
       "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.OptionDefinition",
+        "name": "OptionDefinition",
+        "summary": "A value with a description and optional cards.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.OptionDefinition.Code",
+            "name": "Code",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.OptionDefinition.Hint",
+            "name": "Hint",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.OptionDefinition.Line",
+            "name": "Line",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.OptionDefinition.Seen",
+            "name": "Seen",
+            "summary": "Card templates by audience.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "CardDefinition",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.CardDefinition",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.PlanCommand",
+        "name": "PlanCommand",
+        "summary": "One call, parallel group or final lead in a plan.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.PlanCommand.Call",
+            "name": "Call",
+            "summary": "One specialist to call.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.PlanCommand.Together",
+            "name": "Together",
+            "summary": "Independent specialists to run in parallel.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.PlanCommand.Lead",
+            "name": "Lead",
+            "summary": "Author of the final answer.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.PlanCommand.Answer",
+            "name": "Answer",
+            "summary": "Required fact to return on success.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.PlanCommand.Reviewer",
+            "name": "Reviewer",
+            "summary": "Optional reviewer of the current draft.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.PlanCommand.Attempts",
+            "name": "Attempts",
+            "summary": "Maximum drafts including the first, required with a reviewer.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "",
+            "arguments": [
+              {
+                "name": "int",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.PlanCommand.Line",
+            "name": "Line",
+            "summary": "One-based source line, or zero if unavailable.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
         "id": "A:FlowBatyr|T:FlowBatyr.Review",
         "name": "Review",
         "summary": "A decision about the draft cited by this fact's direct inputs.",
@@ -3042,6 +3957,81 @@
             "name": "string",
             "arguments": [],
             "suffix": "?"
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.SpecialistDefinition",
+        "name": "SpecialistDefinition",
+        "summary": "A role supplied by the application or described in the definition.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.SpecialistDefinition.Name",
+            "name": "Name",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.SpecialistDefinition.How",
+            "name": "How",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.SpecialistDefinition.Model",
+            "name": "Model",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.SpecialistDefinition.Line",
+            "name": "Line",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowDefinition.cs"
+          },
+          "type": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
           },
           "computed": false
         }

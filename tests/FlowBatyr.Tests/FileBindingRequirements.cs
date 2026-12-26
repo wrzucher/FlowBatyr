@@ -1,4 +1,5 @@
 using ControlBatyr.Requirements;
+using FlowBatyr.Ai;
 using FlowBatyr.Files;
 using FocusBatyr;
 using Microsoft.Extensions.AI;
@@ -16,9 +17,9 @@ public sealed class FileBindingRequirements
 
     private sealed record Colors(string[] Available);
 
-    /// <summary>F13. `Fields` needs a compatible typed key at read time. An absent or incompatible binding reports the fact name and line.</summary>
+    /// <summary>F13. `Fields` needs a compatible typed key when the plan is built. An absent or incompatible binding reports the fact name and line.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public void A_record_needs_a_binding_with_the_declared_fields()
     {
         // Arrange
@@ -30,9 +31,9 @@ public sealed class FileBindingRequirements
             """;
 
         // Act
-        var absent = Assert.Throws<FlowFileException>(() => FlowFile.Read(text));
-        var wrong = Assert.Throws<FlowFileException>(() => FlowFile.Read(text, [new FactKey<Advice>("Finish")]));
-        var limited = Assert.Throws<FlowFileException>(() => FlowFile.Read(text, [new FactKey<Limited>("Finish")]));
+        var absent = Assert.Throws<FlowDefinitionException>(() => Flow.Build(FlowFile.Read(text)));
+        var wrong = Assert.Throws<FlowDefinitionException>(() => Flow.Build(FlowFile.Read(text), [new FactKey<Advice>("Finish")]));
+        var limited = Assert.Throws<FlowDefinitionException>(() => Flow.Build(FlowFile.Read(text), [new FactKey<Limited>("Finish")]));
 
         // Assert
         Assert.Contains(limited.Errors, e => e.Line == 4 && e.Message.Contains("OneOf"));
@@ -40,10 +41,10 @@ public sealed class FileBindingRequirements
         Assert.Contains(wrong.Errors, e => e.Line == 4 && e.Message.Contains("Finish"));
     }
 
-    /// <summary>F14. `FlowFile.Read` rejects obsolete plan words, mixed commands, invalid review settings and a lead before the end of the plan.</summary>
+    /// <summary>F14. `Flow.Build` rejects mixed commands, invalid review settings and a lead before the end of the plan.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
-    public void The_editor_rejects_old_steps_and_invalid_leads_before_execution()
+    [Requirement<Flow>(nameof(Flow.Build))]
+    public void Building_rejects_invalid_commands_and_leads_before_execution()
     {
         // Arrange
         const string template = """
@@ -54,7 +55,7 @@ public sealed class FileBindingRequirements
             """;
         string[] commands =
         [
-            "Decide: Reply", "When: yes", "Require: yes", "Returns: 1", "Together: [sales, sales]",
+            "Together: [sales, sales]",
             "Call: sales\n    Together: [sales]", "Lead: manager", "Lead: manager\n    Answer: Missing",
             "Lead: sales\n    Answer: Reply\n    Attempts: 2",
             "Lead: sales\n    Answer: Reply\n    Reviewer: manager\n    Attempts: 0",
@@ -64,7 +65,7 @@ public sealed class FileBindingRequirements
 
         // Act
         var errors = commands.Select(command =>
-            Assert.Throws<FlowFileException>(() => FlowFile.Read(template.Replace("COMMAND", command)))).ToArray();
+            Assert.Throws<FlowDefinitionException>(() => Flow.Build(FlowFile.Read(template.Replace("COMMAND", command))))).ToArray();
 
         // Assert
         Assert.All(errors, error => Assert.Contains(error.Errors, item => item.Line >= 4));
@@ -72,21 +73,21 @@ public sealed class FileBindingRequirements
 
     /// <summary>F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task The_reviewer_checks_each_draft_and_the_lead_sees_the_rejection_comment()
     {
         // Arrange
-        var file = FlowFile.Read("""
+        var file = Flow.Build(FlowFile.Read("""
             Plan: [{ Lead: sales, Answer: Reply, Reviewer: manager, Attempts: 2 }]
             Specialists: { sales: { How: Offer }, manager: { How: Check } }
             Facts: { Reply: { By: sales, Seen: { manager: "Draft {value}" } } }
-            """);
+            """));
         var model = new Model(
             """{"Reply":"First"}""",
             """{"approved":false,"comment":"Include tax."}""",
             """{"Reply":"With tax"}""",
             """{"approved":true,"comment":null}""");
-        using var services = Services().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act
@@ -107,16 +108,16 @@ public sealed class FileBindingRequirements
 
     /// <summary>F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task A_rejection_without_a_comment_still_asks_the_lead_to_revise()
     {
         // Arrange
-        var file = FlowFile.Read("""
+        var file = Flow.Build(FlowFile.Read("""
             Plan: [{ Lead: sales, Answer: Reply, Reviewer: manager, Attempts: 2 }]
             Specialists: { sales: {}, manager: {} }
             Facts: { Reply: { By: sales, Seen: { manager: "{value}" } } }
-            """);
-        using var services = Services().BuildServiceProvider();
+            """));
+        using var services = Services().AddFlowBatyrAi().BuildServiceProvider();
         var turn = services.Open();
         await file.OpenAsync(turn);
 
@@ -130,13 +131,13 @@ public sealed class FileBindingRequirements
         Assert.Contains(rejected.Ref, desk.Taken);
     }
 
-    /// <summary>F16. `FlowFile.OpenAsync` leaves application imports open. Model preparation opens only its declared cards and records the exact accumulated versions shown.</summary>
+    /// <summary>F16. `PreparedFlow.OpenAsync` leaves application imports open. Model preparation opens only its declared cards and records the exact accumulated versions shown.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.OpenAsync))]
+    [Requirement<PreparedFlow>(nameof(PreparedFlow.OpenAsync))]
     public async Task The_sales_prompt_opens_only_its_own_inputs_and_keeps_both_messages()
     {
         // Arrange
-        var file = FlowFile.Read("""
+        var file = Flow.Build(FlowFile.Read("""
             Plan: [{ Call: sales }]
             Specialists: { sales: { How: Reply }, manager: {} }
             Facts:
@@ -144,9 +145,9 @@ public sealed class FileBindingRequirements
               Cost: { From: inventory, Seen: { manager: "{value}" } }
               Price: { From: inventory, Seen: { sales: "Price {value}" } }
               Reply: { By: sales }
-            """);
+            """));
         var model = new Model("""{"Reply":"Available"}""");
-        using var services = Services().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
         await file.OpenAsync(turn);
         var first = Source("Message", "Hello.");
@@ -163,16 +164,16 @@ public sealed class FileBindingRequirements
         // Assert
         Assert.True(result.Settled);
         var reply = Assert.Single(Assert.Single(result.Calls).Written);
-        Assert.Equal([first.Ref, second.Ref, price.Ref], reply.BasedOn.Where(r => r.Name != FlowFile.TextFact.Name));
+        Assert.Equal([first.Ref, second.Ref, price.Ref], reply.BasedOn.Where(r => r.Name != PreparedFlow.TextFact.Name));
         Assert.Contains("Price 100", Assert.Single(model.Calls).Messages.Last().Text);
     }
 
     private static Fact<string> Source(string name, string value) =>
         Fact<string>.Restore(new FactRef(Guid.NewGuid(), name), value, null, DateTimeOffset.UnixEpoch, []);
 
-    /// <summary>F17. `FlowFile.OpenAsync` can open a path from a run root. Invalid floor paths fail before any file value is imported.</summary>
+    /// <summary>F17. `PreparedFlow.OpenAsync` can open a path from a run root. Invalid floor paths fail before any file value is imported.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.OpenAsync))]
+    [Requirement<PreparedFlow>(nameof(PreparedFlow.OpenAsync))]
     public async Task An_invalid_floor_path_fails_before_importing_a_file_value()
     {
         // Arrange
@@ -182,8 +183,8 @@ public sealed class FileBindingRequirements
             Specialists: { sales: {} }
             Facts: { Hours: { Value: Open, Lives: dealer, Seen: { sales: "{value}" } } }
             """;
-        var file = FlowFile.Read(source, typeof(Showroom));
-        using var services = Services().BuildServiceProvider();
+        var file = Flow.Build(FlowFile.Read(source), typeof(Showroom));
+        using var services = Services().AddFlowBatyrAi().BuildServiceProvider();
         var root = services.GetRequiredService<Scope>();
         var dealer = new Showroom("dealer");
 
@@ -191,13 +192,13 @@ public sealed class FileBindingRequirements
         await Assert.ThrowsAsync<FocusException>(() => file.OpenAsync(root, dealer, dealer));
 
         // Assert
-        Assert.Null(await root.Open(dealer).GetAsync(FlowFile.TextFact));
+        Assert.Null(await root.Open(dealer).GetAsync(PreparedFlow.TextFact));
         Assert.Null(await root.Open(dealer).GetAsync(new FactKey<string>("Hours")));
     }
 
     /// <summary>F18. A model specialist refuses to use a different file's instruction even if there are no cards to display.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task A_plan_cannot_use_another_files_instruction()
     {
         // Arrange
@@ -206,10 +207,10 @@ public sealed class FileBindingRequirements
             Specialists: { sales: { How: Make an offer } }
             Facts: { Reply: { By: sales } }
             """;
-        var opened = FlowFile.Read(original);
-        var edited = FlowFile.Read(original.Replace("offer", "appointment"));
+        var opened = Flow.Build(FlowFile.Read(original));
+        var edited = Flow.Build(FlowFile.Read(original.Replace("offer", "appointment")));
         var model = new Model("""{"Reply":"Unexpected"}""");
-        using var services = Services().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
         await opened.OpenAsync(turn);
 
@@ -224,7 +225,7 @@ public sealed class FileBindingRequirements
 
     /// <summary>F19. Optional records and lists have a schema with two alternatives, the full value or null. A null answer writes no decision.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task An_optional_record_and_an_optional_list_have_independent_null_branches()
     {
         // Arrange
@@ -235,9 +236,9 @@ public sealed class FileBindingRequirements
               Advice: { By: stock, Optional: yes, Fields: [Tires] }
               Routes: { By: stock, Optional: yes, Several: yes, Options: { local: Nearby } }
             """;
-        var file = FlowFile.Read(plan, [new FactKey<Advice>("Advice")]);
+        var file = Flow.Build(FlowFile.Read(plan), [new FactKey<Advice>("Advice")]);
         var model = new Model("""{"Advice":null,"Routes":null}""");
-        using var services = Services().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act
@@ -262,22 +263,22 @@ public sealed class FileBindingRequirements
         return format.Schema!.Value.GetProperty("properties");
     }
 
-    /// <summary>F20. A required `Several` answer needs at least one allowed option. The schema and answer validation enforce the same minimum before any decision is written.</summary>
+    /// <summary>F20. A required `Several` selection needs at least one allowed option. Initial values, the schema and answer validation enforce the same minimum before any decision is written.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task An_empty_required_selection_cannot_save_an_earlier_decision()
     {
         // Arrange
-        var file = FlowFile.Read("""
+        var file = Flow.Build(FlowFile.Read("""
             Plan: [{ Call: stock }]
             Specialists: { stock: { How: Choose routes } }
             Facts:
               Reply: { By: stock }
               Routes: { By: stock, Several: yes, Options: { local: Nearby } }
-            """);
+            """));
         const string empty = """{"Reply":"Ready","Routes":[]}""";
         var model = new Model(empty, empty);
-        using var services = Services().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act
@@ -291,9 +292,9 @@ public sealed class FileBindingRequirements
         Assert.Null(await turn.GetAsync(Sales.Reply));
     }
 
-    /// <summary>F21. `FlowFile.Read` reports a role template inside a field option at its source line instead of silently dropping it.</summary>
+    /// <summary>F21. `Flow.Build` reports a role template inside a field option at its source line instead of silently dropping it.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public void The_editor_identifies_a_card_hidden_inside_a_field_option()
     {
         // Arrange
@@ -311,15 +312,15 @@ public sealed class FileBindingRequirements
             """;
 
         // Act
-        var error = Assert.Throws<FlowFileException>(() => FlowFile.Read(plan, [new FactKey<Advice>("Advice")]));
+        var error = Assert.Throws<FlowDefinitionException>(() => Flow.Build(FlowFile.Read(plan), [new FactKey<Advice>("Advice")]));
 
         // Assert
         Assert.Contains(error.Errors, item => item.Line == 10 && item.Message.Contains("Advice.Tires"));
     }
 
-    /// <summary>F22. The file rejects a model record if deserialization loses a supplied field. No part of that answer is written.</summary>
+    /// <summary>F22. The model adapter rejects a model record if deserialization loses a supplied field. No part of that answer is written.</summary>
     [FactAttribute]
-    [Requirement<FlowFile>(nameof(FlowFile.Read))]
+    [Requirement<Flow>(nameof(Flow.Build))]
     public async Task A_read_only_price_field_cannot_silently_lose_the_models_decision()
     {
         // Arrange
@@ -330,10 +331,10 @@ public sealed class FileBindingRequirements
               Reply: { By: stock }
               Quote: { By: stock, Fields: [Price] }
             """;
-        var file = FlowFile.Read(plan, [new FactKey<FixedQuote>("Quote")]);
+        var file = Flow.Build(FlowFile.Read(plan), [new FactKey<FixedQuote>("Quote")]);
         const string price = """{"Reply":"Available","Quote":{"Price":"100"}}""";
         var model = new Model(price, price);
-        using var services = Services().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act

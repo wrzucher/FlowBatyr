@@ -7,7 +7,7 @@ namespace FlowBatyr;
 public sealed class CasePlan
 {
     private readonly List<IReadOnlyList<string>> groups = [];
-    private readonly Dictionary<string, Func<IServiceProvider, ISpecialist>> bindings = [];
+    private readonly Dictionary<string, IRoleBinding> bindings = [];
 
     internal IReadOnlyList<IReadOnlyList<string>> Groups => groups;
 
@@ -55,15 +55,15 @@ public sealed class CasePlan
         return Finish(who, answer, reviewer, attempts);
     }
 
-    internal CasePlan Bind(string who, Func<IServiceProvider, ISpecialist> create)
+    internal CasePlan Bind(string who, IRoleBinding binding)
     {
-        bindings.Add(who, create);
+        bindings.Add(who, binding);
         return this;
     }
 
     internal ISpecialist Resolve(IServiceProvider services, string who) =>
-        bindings.TryGetValue(who, out var create)
-            ? create(services)
+        bindings.TryGetValue(who, out var binding)
+            ? binding.Create(services)
             : services.GetRequiredKeyedService<ISpecialist>(who);
 
     internal CasePlan Prepare(Scope turn, IServiceProvider services)
@@ -102,7 +102,11 @@ public sealed class CasePlan
 
     private void CheckRegistration(string who, IServiceProviderIsKeyedService registry)
     {
-        if (!bindings.ContainsKey(who) && !registry.IsKeyedService(typeof(ISpecialist), who))
+        if (bindings.TryGetValue(who, out var binding))
+        {
+            binding.Validate(registry);
+        }
+        else if (!registry.IsKeyedService(typeof(ISpecialist), who))
         {
             throw new InvalidOperationException($"Specialist '{who}' is not registered.");
         }
@@ -138,4 +142,11 @@ public sealed class CasePlan
                 ? answer
                 : null;
     }
+}
+
+internal interface IRoleBinding
+{
+    void Validate(IServiceProviderIsService registry);
+
+    ISpecialist Create(IServiceProvider services);
 }

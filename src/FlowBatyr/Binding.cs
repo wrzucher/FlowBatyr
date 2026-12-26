@@ -1,9 +1,6 @@
-using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
-using FlowBatyr.Ai;
 using FocusBatyr;
 
-namespace FlowBatyr.Files;
+namespace FlowBatyr;
 
 internal abstract class Binding
 {
@@ -24,7 +21,10 @@ internal abstract class Binding
 
     internal abstract void Lead(CasePlan plan, Command command);
 
-    internal abstract Decision Read(JsonElement value);
+    internal abstract Type Type
+    {
+        get;
+    }
 
     internal abstract void Project(Scope scope, string who, Definition fact, string text);
 }
@@ -45,27 +45,14 @@ internal sealed class Binding<T>(string name) : Binding
         }
     }
 
-    internal override Decision Read(JsonElement value)
-    {
-        var record = value.Deserialize<T>() ?? throw new ValidationException($"Missing '{name}'.");
-        foreach (var field in value.EnumerateObject())
-        {
-            var actual = typeof(T).GetProperty(field.Name)?.GetValue(record) as string;
-            if (actual != field.Value.GetString())
-            {
-                throw new ValidationException($"The binding for '{name}.{field.Name}' did not preserve the supplied value.");
-            }
-        }
-
-        return new Decision<T>(key, record);
-    }
+    internal override Type Type => typeof(T);
 
     internal override void Project(Scope scope, string who, Definition fact, string text) =>
-        scope.Project(who, fact.CardKey, FlowFile.TextFact, async (source, view) =>
+        scope.Project(who, fact.CardKey, PreparedFlow.TextFact, async (source, view) =>
         {
             if (source != text)
             {
-                throw new FocusException("The active file has changed. Open it in a fresh turn.");
+                throw new FocusException("The active definition has changed. Open it in a fresh turn.");
             }
 
             if (fact.Accumulates)

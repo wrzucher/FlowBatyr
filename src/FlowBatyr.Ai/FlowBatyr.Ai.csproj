@@ -4,7 +4,6 @@
     <Description>AI specialists and a call journal for FlowBatyr.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="FlowBatyr.Files" />
     <ProjectReference Include="../FlowBatyr/FlowBatyr.csproj" />
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.1" />
   </ItemGroup>

@@ -9,6 +9,8 @@ flow.md
 flow.reference.md
 flowbatyrservicecollectionextensions.md
 flowbatyrservicecollectionextensions.reference.md
+flowdefinitionexception.md
+flowdefinitionexception.reference.md
 flowfile.md
 flowfile.reference.md
 flowfileexception.md
@@ -16,6 +18,8 @@ flowfileexception.reference.md
 iaijournal.md
 iaijournal.reference.md
 index.md
+preparedflow.md
+preparedflow.reference.md
 putattribute.md
 putattribute.reference.md
 shared.md

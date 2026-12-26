@@ -5,6 +5,17 @@ namespace FlowBatyr;
 /// <summary>Calls specialists at individual desks and executes explicit plans.</summary>
 public sealed class Flow(IServiceProvider services, IProgress<Call>? progress = null)
 {
+    /// <summary>Builds a plan from a definition with text or option facts.</summary>
+    public static PreparedFlow Build(FlowDefinition definition, params Type[] floors) =>
+        Build(definition, [], floors);
+
+    /// <summary>Builds a plan with typed keys for facts that declare fields.</summary>
+    public static PreparedFlow Build(FlowDefinition definition, IReadOnlyList<FactKey> bindings, params Type[] floors)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        return new Compiler(floors, bindings).Build(definition);
+    }
+
     /// <summary>Calls a keyed specialist once without running a plan.</summary>
     public Task<Call> CallAsync(Scope turn, string who, CancellationToken ct = default) =>
         CallAsync(turn, new CasePlan(), who, ct);

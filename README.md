@@ -55,12 +55,18 @@ Plan:
 - `Lead` is optional and ends a plan. Use `.Lead("consultant", reply)` to release a single answer without review. A plan with only ordinary calls can settle without an answer.
 - With a reviewer, the first draft counts toward `Attempts`. A rejection repeats only the lead and the reviewer. An absent or ambiguous review ends the plan as `Unverified`. A successful review must cite exactly one version of the answer, written by this attempt.
 
+## Read and build
+
+`FlowBatyr.Files` reads YAML into a `FlowDefinition` and reports format errors. It depends on the core library and YamlDotNet. `Flow.Build` in the core validates the definition and prepares a plan, initial values and projections. An editor or application can supply the same DTO directly. See the [two input examples](docs/plan-files.md#building-without-yaml).
+
+For model roles, reference `FlowBatyr.Ai` and call `AddFlowBatyrAi()`. Keep the Flow packages on the same preview version. The current `How` and `Model` settings are provisional. Plans with only application specialists need no model adapter.
+
 ## Prepare a turn
 
-Use one service scope per turn. Register programmatic specialists by name. For file values that live on ancestor floors, open the whole path with `await file.OpenAsync(root, company, client, turnFloor)`. A file role with `How` uses the registered `IChatClient`. A role with no instruction resolves through keyed dependency injection.
+Use one service scope per turn. Register programmatic specialists by name. For file values that live on ancestor floors, open the whole path with `await prepared.OpenAsync(root, company, client, turnFloor)`. A file role with `How` uses the registered `IChatClient`. A role with no instruction resolves through keyed dependency injection.
 
 ```csharp
-services.AddFocusBatyr().AddFlowBatyr()
+services.AddFocusBatyr().AddFlowBatyr().AddFlowBatyrAi()
     .AddKeyedSingleton<ISpecialist, Intake>("intake")
     .AddKeyedSingleton<ISpecialist, Inventory>("inventory")
     .AddKeyedSingleton<ISpecialist, Credit>("credit");
@@ -70,31 +76,32 @@ services.AddFocusBatyr().AddFlowBatyr()
 using var session = provider.CreateScope();
 var turn = session.ServiceProvider.GetRequiredService<Scope>();
 var flow = session.ServiceProvider.GetRequiredService<Flow>();
-var file = FlowFile.Read(await File.ReadAllTextAsync("consultant.yaml"));
-await file.OpenAsync(turn);
+var definition = FlowFile.Read(await File.ReadAllTextAsync("consultant.yaml"));
+var prepared = Flow.Build(definition);
+await prepared.OpenAsync(turn);
 
 // Import prior versions and bind deferred sources before opening a desk.
 foreach (var message in history.TakeLast(20)) turn.Import(message);
 await turn.Desk("warehouse").PutAsync(new FactKey<string>("Price"), "$24,000");
 await turn.Desk("buyer").PutAsync(new FactKey<string>("Message"), "Is a wagon available?");
-var result = await flow.RunAsync(turn, file.Plan, ct);
+var result = await flow.RunAsync(turn, prepared.Plan, ct);
 if (result.Answer is Fact<string> { Value: { } text } accepted)
 {
     Console.WriteLine($"{accepted.Id} {text}");
 }
 ```
 
-A host can plan dynamically using `flow.CallAsync(turn, "inventory", ct)` or `flow.CallAsync(turn, file.Plan, "supervisor", ct)`. The second form uses the file's bindings for a single call. After a manual edit, use `call.ReviewOf(editedDraft)` to verify that exact version. Release only an admitted answer. The internal turn contains earlier drafts and feedback. Keep the buyer's delivery channel separate from that desk.
+A host can plan dynamically using `flow.CallAsync(turn, "inventory", ct)` or `flow.CallAsync(turn, prepared.Plan, "supervisor", ct)`. The second form uses the prepared plan's bindings for a single call. After a manual edit, use `call.ReviewOf(editedDraft)` to verify that exact version. Release only an admitted answer. The internal turn contains earlier drafts and feedback. Keep the buyer's delivery channel separate from that desk.
 
 ## Cards, choices and diagnostics
 
-`Seen` maps a role to its presentation. File templates become named Focus projections. The model receives selected presentations in file order. Facts with `Fields` need a compatible typed key supplied to `FlowFile.Read`. Scalar decisions use strings, and multiple options use string arrays. Register a C# model role with `AddAiSpecialist<T>` for a structured result. Use `[Put]` for separate typed outputs.
+`Seen` maps a role to its presentation. File templates become named Focus projections. The model receives selected presentations in file order. Facts with `Fields` need a compatible typed key supplied to `Flow.Build`. Scalar decisions use strings, and multiple options use string arrays. Register a C# model role with `AddAiSpecialist<T>` for a structured result. Use `[Put]` for separate typed outputs.
 
 For `[OneOf]`, the complete allowed list comes from the source version of a shown card. If a role may choose only three items from a larger list, supply a fact containing those three. A model may correct one invalid response. A write failure leaves earlier successful writes visible in the call.
 
 `FlowResult.Calls` keeps desk IDs, outcomes, taken references and written versions in plan order. Register `IProgress<Call>` for completion events. A trusted `IAiJournal` can record each outgoing request and the resulting answer, usage and writes. Restrict access to this journal. Card sources may contain more information than the presentation.
 
-The application owns durable history. File text and initial values are imported inputs. Save their versions separately for audit if needed, using `turn.GetAsync(FlowFile.TextFact)` and each initial key after preparation. Focus archives new decisions when an `IFactStore` is registered. It does not persist imported values or fetch history automatically.
+The application owns durable history. File text and initial values are imported inputs. Save their versions separately for audit if needed, using `turn.GetAsync(PreparedFlow.TextFact)` and each initial key after preparation. Focus archives new decisions when an `IFactStore` is registered. It does not persist imported values or fetch history automatically.
 
 ## Migrating the prototype
 

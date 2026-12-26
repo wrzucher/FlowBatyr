@@ -1,3 +1,4 @@
+using FlowBatyr;
 using FlowBatyr.Files;
 using FocusBatyr;
 
@@ -32,7 +33,7 @@ internal sealed class Showroom(IServiceScopeFactory services, string path, strin
 
             return Results.Ok();
         }
-        catch (FlowFileException error)
+        catch (Exception error) when (error is FlowFileException or FlowDefinitionException)
         {
             return Results.BadRequest(error.Message);
         }
@@ -82,9 +83,10 @@ internal sealed class Showroom(IServiceScopeFactory services, string path, strin
 
     private async Task AskAsync(string text)
     {
-        var file = FlowFile.Read(await File.ReadAllTextAsync(path));
+        var definition = FlowFile.Read(await File.ReadAllTextAsync(path));
+        var prepared = Flow.Build(definition);
         await CloseAsync();
-        var conversation = new Conversation(services.CreateScope(), file);
+        var conversation = new Conversation(services.CreateScope(), prepared);
         try
         {
             var question = await conversation.StartAsync(text, price, history.TakeLast(20));

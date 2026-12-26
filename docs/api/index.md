@@ -12,14 +12,36 @@
 
 - [CasePlan](caseplan.md) — An ordered list of specialist groups with an optional final lead.
 
-- [FlowFile](flowfile.md) — A plan, its desk cards and the exact YAML that defines them.
+- [FlowFile](flowfile.md) — Reads English or Russian YAML into a portable flow definition.
 
-- [FlowFileException](flowfileexception.md) — The file could not be turned into a plan.
+- [FlowFileException](flowfileexception.md) — The input does not match the YAML document format.
 
 - [Flow](flow.md) — Calls specialists at individual desks and executes explicit plans.
 
 - [FlowBatyrServiceCollectionExtensions](flowbatyrservicecollectionextensions.md) — Registers the runner for use alongside Focus.
 
+- [FlowDefinitionException](flowdefinitionexception.md) — The supplied definition cannot be built into a plan.
+
+- [PreparedFlow](preparedflow.md) — A validated plan with the imports and projections needed to open a turn.
+
 ## Models
 
 - [CallState](shared.md#type-flowbatyr-callstate) — The outcome of a single specialist invocation.
+
+- [CardDefinition](shared.md#type-flowbatyr-carddefinition) — Text shown to a named specialist or to everyone.
+
+- [FactDefinition](shared.md#type-flowbatyr-factdefinition) — A fact source, its possible values and its audience.
+
+- [FieldOptions](shared.md#type-flowbatyr-fieldoptions) — Allowed values for one field of a record.
+
+- [FloorDefinition](shared.md#type-flowbatyr-floordefinition) — A local name for a floor type supplied by the application.
+
+- [FlowDefinition](shared.md#type-flowbatyr-flowdefinition) — A portable description of a flow. Build it before opening a turn.
+
+- [FlowError](shared.md#type-flowbatyr-flowerror) — A problem in the source. Line zero denotes a definition supplied without locations.
+
+- [OptionDefinition](shared.md#type-flowbatyr-optiondefinition) — A value with a description and optional cards.
+
+- [PlanCommand](shared.md#type-flowbatyr-plancommand) — One call, parallel group or final lead in a plan.
+
+- [SpecialistDefinition](shared.md#type-flowbatyr-specialistdefinition) — A role supplied by the application or described in the definition.
