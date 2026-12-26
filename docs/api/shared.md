@@ -4,6 +4,50 @@
 
 ## Models
 
+<a id="type-flowbatyr-call"></a>
+
+### Call
+
+[Source](../../src/FlowBatyr/FlowResult.cs)
+
+An invocation with its exact observations, committed versions and optional exception.
+
+**Remarks**
+
+The desk ID is empty if no desk was opened. The run ID is null for a direct call.
+
+#### Data
+
+| Name | Type |
+| --- | --- |
+| Desk | Guid |
+| Who | string |
+| State | [CallState](#type-flowbatyr-callstate) |
+| Taken | IReadOnlyList&lt;[FactRef](#type-focusbatyr-factref)&gt; |
+| Written | IReadOnlyList&lt;Fact&gt; |
+| Error | Exception? |
+| RunId | Guid? |
+
+<a id="type-flowbatyr-call-reviewof"></a>
+
+#### ReviewOf
+
+Returns the single review of this exact draft from a successful call, or null.
+
+[Source](../../src/FlowBatyr/FlowResult.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| draft | Fact |
+
+**Returns:** [Review](#type-flowbatyr-review)?
+
+**Requirements**
+
+- L9. `Call.ReviewOf` returns the verdict for a manual draft only when its exact version was reviewed successfully.
+
 <a id="type-flowbatyr-callstate"></a>
 
 ### CallState
@@ -159,6 +203,21 @@ One call, parallel group or final lead in a plan.
 | Attempts | int? | Maximum drafts including the first, required with a reviewer. |
 | Line | int | One-based source line, or zero if unavailable. |
 
+<a id="type-flowbatyr-review"></a>
+
+### Review
+
+[Source](../../src/FlowBatyr/FlowResult.cs)
+
+A decision about the draft cited by this fact's direct inputs.
+
+#### Data
+
+| Name | Type |
+| --- | --- |
+| Approved | bool |
+| Comment | string? |
+
 <a id="type-flowbatyr-specialistdefinition"></a>
 
 ### SpecialistDefinition
@@ -175,3 +234,16 @@ A role supplied by the application or described in the definition.
 | How | string? |
 | Profile | string? |
 | Line | int |
+
+<a id="type-focusbatyr-factref"></a>
+
+### FactRef
+
+Identifies one version, or a named empty slot when the ID is empty.
+
+#### Data
+
+| Name | Type |
+| --- | --- |
+| Id | Guid |
+| Name | string |

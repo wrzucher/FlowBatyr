@@ -110,7 +110,15 @@ A host can plan dynamically using `flow.CallAsync(turn, "inventory", ct)` or `fl
 
 For `[OneOf]`, the complete allowed list comes from the source version of a shown card. If a role may choose only three items from a larger list, supply a fact containing those three. A model may correct one invalid response. A write failure leaves earlier successful writes visible in the call.
 
-`FlowResult.Calls` keeps desk IDs, outcomes, taken references and written versions in plan order. Register `IProgress<Call>` for completion events. A trusted `IAiJournal` can record each outgoing request and the resulting answer, usage and writes. Restrict access to this journal. Card sources may contain more information than the presentation.
+`FlowResult` has the run ID, the final state and the admitted answer. `StoppedAt` is the call that ended the run early, with its error and written versions. It needs no journal.
+
+Register an `IFlowJournal` to keep every call. `StartedAsync` arrives before the specialist is invoked and `RecordAsync` as soon as the call ends. The desk ID links both records. The run ID links them to the `FlowResult` and is null for a direct call. Calls in a `Together` group reach the journal concurrently. Use a separate database context per write. If `StartedAsync` fails, Flow skips both the specialist and `RecordAsync`. If `RecordAsync` fails, completed work is reported as failed, cancellation is preserved and previously written facts remain available. A call canceled before a desk opens produces no journal entries.
+
+```csharp
+services.AddScoped<IFlowJournal, CallHistory>(); // Your implementation.
+```
+
+A trusted `IAiJournal` can record each outgoing request and the resulting answer, usage and writes. It shares desk IDs with `IFlowJournal`. Restrict access to these journals. Card sources and written facts may contain more information than the presentation.
 
 The application owns durable history. File text and initial values are imported inputs. Save their versions separately for audit if needed, using `turn.GetAsync(PreparedFlow.TextFact)` and each initial key after preparation. Focus archives new decisions when an `IFactStore` is registered. It does not persist imported values or fetch history automatically.
 

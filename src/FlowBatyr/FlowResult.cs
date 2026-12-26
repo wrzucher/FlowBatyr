@@ -16,13 +16,15 @@ public enum CallState
 }
 
 /// <summary>An invocation with its exact observations, committed versions and optional exception.</summary>
+/// <remarks>The desk ID is empty if no desk was opened. The run ID is null for a direct call.</remarks>
 public sealed record Call(
     Guid Desk,
     string Who,
     CallState State,
     IReadOnlyList<FactRef> Taken,
     IReadOnlyList<Fact> Written,
-    Exception? Error = null)
+    Exception? Error = null,
+    Guid? RunId = null)
 {
     /// <summary>Returns the single review of this exact draft from a successful call, or null.</summary>
     public Review? ReviewOf(Fact draft)
@@ -62,8 +64,9 @@ public enum FlowState
     Rejected
 }
 
-/// <summary>The calls in plan order and the admitted answer, if any.</summary>
-public sealed record FlowResult(FlowState State, IReadOnlyList<Call> Calls, Fact? Answer)
+/// <summary>The outcome of one run, the admitted answer and the call that ended the run early, if any.</summary>
+/// <remarks>The run ID links this outcome to the calls in the journal.</remarks>
+public sealed record FlowResult(Guid RunId, FlowState State, Fact? Answer, Call? StoppedAt)
 {
     /// <summary>Whether the plan completed successfully, with or without a lead.</summary>
     public bool Settled => State == FlowState.Settled;

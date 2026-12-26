@@ -25,7 +25,7 @@ Calls specialists at individual desks and executes explicit plans.
 | Name | Type |
 | --- | --- |
 | services | IServiceProvider |
-| progress | IProgress&lt;[Call](#type-flowbatyr-call)&gt;? |
+| journal | IFlowJournal? |
 
 <a id="type-flowbatyr-flow-build-b21f86e6"></a>
 
@@ -130,7 +130,7 @@ Calls a keyed specialist once without running a plan.
 | who | string |
 | ct | CancellationToken |
 
-**Returns:** Task&lt;[Call](#type-flowbatyr-call)&gt;
+**Returns:** Task&lt;[Call](shared.md#type-flowbatyr-call)&gt;
 
 **Requirements**
 
@@ -152,7 +152,7 @@ Calls a keyed specialist once without running a plan.
 - C1. Each `Flow.CallAsync` opens a new desk and records its distinct inputs and all successful writes, including withdrawals.
 - C4. A missing specialist produces a failed direct call with the resolution error.
 - C7. An unrelated cancellation exception is a failed call when the desk is still active.
-- C9. An optional call observer receives successful, failed and canceled calls with the same desk identities as the caller.
+- C9. An optional `IFlowJournal` receives the start of each opened desk and its successful, failed or canceled call with the same desk ID as the caller. A call that opened no desk is not journaled.
 - C11. A direct call canceled before starting returns a canceled result with an empty desk ID and leaves imports open.
 - C10. After a call finishes, a retained desk cannot write more facts.
 - P5. Calling a named specialist with a plan invokes only that role, without executing the plan. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
@@ -178,7 +178,7 @@ Calls just one specialist using the given plan's bindings.
 | who | string |
 | ct | CancellationToken |
 
-**Returns:** Task&lt;[Call](#type-flowbatyr-call)&gt;
+**Returns:** Task&lt;[Call](shared.md#type-flowbatyr-call)&gt;
 
 **Requirements**
 
@@ -200,7 +200,7 @@ Calls just one specialist using the given plan's bindings.
 - C1. Each `Flow.CallAsync` opens a new desk and records its distinct inputs and all successful writes, including withdrawals.
 - C4. A missing specialist produces a failed direct call with the resolution error.
 - C7. An unrelated cancellation exception is a failed call when the desk is still active.
-- C9. An optional call observer receives successful, failed and canceled calls with the same desk identities as the caller.
+- C9. An optional `IFlowJournal` receives the start of each opened desk and its successful, failed or canceled call with the same desk ID as the caller. A call that opened no desk is not journaled.
 - C11. A direct call canceled before starting returns a canceled result with an empty desk ID and leaves imports open.
 - C10. After a call finishes, a retained desk cannot write more facts.
 - P5. Calling a named specialist with a plan invokes only that role, without executing the plan. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
@@ -235,6 +235,9 @@ Runs the groups in order and evaluates the final answer, if requested.
 - C6. Canceling a desk or its scope stops its plan even if the specialist returns normally.
 - C8. A run canceled before it begins opens no desks and returns no answer.
 - F27. Before starting a plan, `Flow.RunAsync` checks that model roles have an adapter registered with `AddFlowBatyrAi`. — [Source](../../tests/FlowBatyr.Tests/DefinitionRequirements.cs)
+- C12. Journal records of a plan carry the run ID of its `FlowResult`. A direct call has no run ID. — [Source](../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs)
+- P10. `FlowResult.StoppedAt` is the failed or canceled call, the lead without a usable answer or the reviewer without an approval. In a group it is the first call in plan order that matches the final state. It is null for a settled run and for cancellation between calls. — [Source](../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs)
+- P10. `FlowResult.StoppedAt` is the failed or canceled call, the lead without a usable answer or the reviewer without an approval. In a group it is the first call in plan order that matches the final state. It is null for a settled run and for cancellation between calls. — [Source](../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs)
 - P6. The runner checks every role, including the reviewer, before starting any paid work and without creating specialists.
 - P7. A reviewed answer cannot accumulate. Invalid plans fail before calling the author.
 - P8. Editing the plan during a call cannot change the running sequence.
@@ -251,60 +254,26 @@ Runs the groups in order and evaluates the final answer, if requested.
 
 ## Models
 
-<a id="type-flowbatyr-call"></a>
-
-### Call
-
-[Source](../../src/FlowBatyr/FlowResult.cs)
-
-An invocation with its exact observations, committed versions and optional exception.
-
-#### Data
-
-| Name | Type |
-| --- | --- |
-| Desk | Guid |
-| Who | string |
-| State | [CallState](shared.md#type-flowbatyr-callstate) |
-| Taken | IReadOnlyList&lt;[FactRef](#type-focusbatyr-factref)&gt; |
-| Written | IReadOnlyList&lt;Fact&gt; |
-| Error | Exception? |
-
-<a id="type-flowbatyr-call-reviewof"></a>
-
-#### ReviewOf
-
-Returns the single review of this exact draft from a successful call, or null.
-
-[Source](../../src/FlowBatyr/FlowResult.cs)
-
-**Parameters**
-
-| Name | Type |
-| --- | --- |
-| draft | Fact |
-
-**Returns:** [Review](#type-flowbatyr-review)?
-
-**Requirements**
-
-- L9. `Call.ReviewOf` returns the verdict for a manual draft only when its exact version was reviewed successfully.
-
 <a id="type-flowbatyr-flowresult"></a>
 
 ### FlowResult
 
 [Source](../../src/FlowBatyr/FlowResult.cs)
 
-The calls in plan order and the admitted answer, if any.
+The outcome of one run, the admitted answer and the call that ended the run early, if any.
+
+**Remarks**
+
+The run ID links this outcome to the calls in the journal.
 
 #### Data
 
 | Name | Type |
 | --- | --- |
+| RunId | Guid |
 | State | [FlowState](#type-flowbatyr-flowstate) |
-| Calls | IReadOnlyList&lt;[Call](#type-flowbatyr-call)&gt; |
 | Answer | Fact? |
+| StoppedAt | [Call](shared.md#type-flowbatyr-call)? |
 
 #### Computed properties
 
@@ -326,31 +295,3 @@ The reason the plan ended.
 | NoAnswer = 3 | The lead did not write exactly one usable answer. |
 | Unverified = 4 | No unambiguous review of this exact draft was written. |
 | Rejected = 5 | The last allowed attempt was rejected. |
-
-<a id="type-flowbatyr-review"></a>
-
-### Review
-
-[Source](../../src/FlowBatyr/FlowResult.cs)
-
-A decision about the draft cited by this fact's direct inputs.
-
-#### Data
-
-| Name | Type |
-| --- | --- |
-| Approved | bool |
-| Comment | string? |
-
-<a id="type-focusbatyr-factref"></a>
-
-### FactRef
-
-Identifies one version, or a named empty slot when the ID is empty.
-
-#### Data
-
-| Name | Type |
-| --- | --- |
-| Id | Guid |
-| Name | string |

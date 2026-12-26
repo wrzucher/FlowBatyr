@@ -15,7 +15,7 @@ Each test links a public member to one requirement using its identifier and exac
 - **C7.** An unrelated cancellation exception is a failed call when the desk is still active.
 - **C8.** A run canceled before it begins opens no desks and returns no answer.
 - **P1.** A plan calls each listed specialist in order, including repeats, without inferring extra calls from changed inputs.
-- **P2.** `CasePlan.Together` runs specialists concurrently, waits for every result and journals the group in plan order.
+- **P2.** `CasePlan.Together` runs specialists concurrently and waits for every result. Each call is journaled when it finishes, without waiting for its peers.
 - **P3.** Failure in a group retains completed peers and prevents the next group from starting.
 - **P4.** Plans reject empty groups, blank roles, nonpositive attempt limits and work after a lead.
 - **P5.** Calling a named specialist with a plan invokes only that role, without executing the plan.
@@ -26,7 +26,7 @@ Each test links a public member to one requirement using its identifier and exac
 - **L5.** Missing, null, repeated or unlinked reviews stop the plan without a retry.
 - **L6.** A review of a replacement or of two different drafts cannot approve the original answer.
 - **L7.** A failed or canceled reviewer cannot release an answer even after writing approval.
-- **C9.** An optional call observer receives successful, failed and canceled calls with the same desk identities as the caller.
+- **C9.** An optional `IFlowJournal` receives the start of each opened desk and its successful, failed or canceled call with the same desk ID as the caller. A call that opened no desk is not journaled.
 - **P6.** The runner checks every role, including the reviewer, before starting any paid work and without creating specialists.
 - **P7.** A reviewed answer cannot accumulate. Invalid plans fail before calling the author.
 - **P8.** Editing the plan during a call cannot change the running sequence.
@@ -34,7 +34,11 @@ Each test links a public member to one requirement using its identifier and exac
 - **L8.** Cancellation between drafting and review prevents review and release.
 - **L9.** `Call.ReviewOf` returns the verdict for a manual draft only when its exact version was reviewed successfully.
 - **C11.** A direct call canceled before starting returns a canceled result with an empty desk ID and leaves imports open.
+- **C12.** Journal records of a plan carry the run ID of its `FlowResult`. A direct call has no run ID.
+- **C13.** If `IFlowJournal.StartedAsync` fails, the specialist is not invoked and the call fails with that error.
+- **C14.** If `IFlowJournal.RecordAsync` fails, the call keeps its written versions and both errors, and its plan releases no answer. A canceled call stays canceled.
 - **P9.** A parallel group cannot include the same role twice and a lead cannot review its own draft. Sequential calls may repeat a role.
+- **P10.** `FlowResult.StoppedAt` is the failed or canceled call, the lead without a usable answer or the reviewer without an approval. In a group it is the first call in plan order that matches the final state. It is null for a settled run and for cancellation between calls.
 
 ## V. Model displays
 

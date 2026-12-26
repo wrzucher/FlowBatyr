@@ -47,11 +47,10 @@ internal sealed class Conversation(IServiceScope services, PreparedFlow prepared
     private async Task<Outcome> RunAsync()
     {
         var result = await flow.RunAsync(turn, prepared.Plan, turn.Token);
-        var failed = result.Calls.FirstOrDefault(c => c.State == CallState.Failed);
-        return new Outcome(result.State.ToString(), result.Answer as Fact<string>, Failure(failed));
+        return new Outcome(result.State.ToString(), result.Answer as Fact<string>, Failure(result.StoppedAt));
     }
 
-    private static string? Failure(Call? call) => call?.Error is { } error
+    private static string? Failure(Call? call) => call is { State: CallState.Failed, Error: { } error }
         ? $"{call.Who} failed ({error.GetType().Name}). Check the model configuration."
         : null;
 

@@ -20,12 +20,6 @@ Calls specialists at individual desks and executes explicit plans.
 
 ## Models
 
-- [Call](flow.reference.md#type-flowbatyr-call) — An invocation with its exact observations, committed versions and optional exception.
-
-- [FlowResult](flow.reference.md#type-flowbatyr-flowresult) — The calls in plan order and the admitted answer, if any.
+- [FlowResult](flow.reference.md#type-flowbatyr-flowresult) — The outcome of one run, the admitted answer and the call that ended the run early, if any.
 
 - [FlowState](flow.reference.md#type-flowbatyr-flowstate) — The reason the plan ended.
-
-- [Review](flow.reference.md#type-flowbatyr-review) — A decision about the draft cited by this fact's direct inputs.
-
-- [FactRef](flow.reference.md#type-focusbatyr-factref) — Identifies one version, or a named empty slot when the ID is empty.

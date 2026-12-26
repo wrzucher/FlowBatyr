@@ -3,7 +3,7 @@ using FocusBatyr;
 namespace FlowBatyr;
 
 /// <summary>Calls specialists at individual desks and executes explicit plans.</summary>
-public sealed class Flow(IServiceProvider services, IProgress<Call>? progress = null)
+public sealed class Flow(IServiceProvider services, IFlowJournal? journal = null)
 {
     /// <summary>Builds a plan from a definition with text or option facts.</summary>
     public static PreparedFlow Build(FlowDefinition definition, params Type[] floors) =>
@@ -21,13 +21,27 @@ public sealed class Flow(IServiceProvider services, IProgress<Call>? progress = 
         CallAsync(turn, new CasePlan(), who, ct);
 
     /// <summary>Calls just one specialist using the given plan's bindings.</summary>
-    public async Task<Call> CallAsync(Scope turn, CasePlan plan, string who, CancellationToken ct = default)
+    public Task<Call> CallAsync(Scope turn, CasePlan plan, string who, CancellationToken ct = default) =>
+        InvokeAsync(turn, plan, who, null, ct);
+
+    /// <summary>Runs the groups in order and evaluates the final answer, if requested.</summary>
+    public Task<FlowResult> RunAsync(Scope turn, CasePlan plan, CancellationToken ct = default)
+    {
+        if (ct.IsCancellationRequested || turn.Token.IsCancellationRequested)
+        {
+            return Task.FromResult(new FlowResult(Guid.NewGuid(), FlowState.Canceled, null, null));
+        }
+
+        return new Run(this, turn, plan.Prepare(turn, services), ct).ExecuteAsync();
+    }
+
+    internal async Task<Call> InvokeAsync(Scope turn, CasePlan plan, string who, Guid? runId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(who);
         if (ct.IsCancellationRequested || turn.Token.IsCancellationRequested)
         {
             var error = new OperationCanceledException(ct.IsCancellationRequested ? ct : turn.Token);
-            return Report(new Call(Guid.Empty, who, CallState.Canceled, [], [], error));
+            return new Call(Guid.Empty, who, CallState.Canceled, [], [], error, runId);
         }
 
         var desk = turn.Desk(who);
@@ -35,34 +49,29 @@ public sealed class Flow(IServiceProvider services, IProgress<Call>? progress = 
         try
         {
             using var registration = ct.Register(desk.Cancel);
-            call = await InvokeAsync(desk, plan);
+            if (journal is not null)
+            {
+                try
+                {
+                    await journal.StartedAsync(new CallStart(runId, desk.Id, desk.Who));
+                }
+                catch (Exception error)
+                {
+                    return new Call(desk.Id, desk.Who, CallState.Failed, [], [], error, runId);
+                }
+            }
+
+            call = await DecideAsync(desk, plan, runId);
         }
         finally
         {
             desk.Cancel();
         }
 
-        return Report(call);
+        return journal is null ? call : await RecordAsync(journal, call);
     }
 
-    private Call Report(Call call)
-    {
-        progress?.Report(call);
-        return call;
-    }
-
-    /// <summary>Runs the groups in order and evaluates the final answer, if requested.</summary>
-    public Task<FlowResult> RunAsync(Scope turn, CasePlan plan, CancellationToken ct = default)
-    {
-        if (ct.IsCancellationRequested || turn.Token.IsCancellationRequested)
-        {
-            return Task.FromResult(new FlowResult(FlowState.Canceled, [], null));
-        }
-
-        return new Run(this, turn, plan.Prepare(turn, services), ct).ExecuteAsync();
-    }
-
-    private async Task<Call> InvokeAsync(Desk desk, CasePlan plan)
+    private async Task<Call> DecideAsync(Desk desk, CasePlan plan, Guid? runId)
     {
         try
         {
@@ -70,12 +79,30 @@ public sealed class Flow(IServiceProvider services, IProgress<Call>? progress = 
             var specialist = plan.Resolve(services, desk.Who);
             await specialist.DecideAsync(desk);
             desk.Token.ThrowIfCancellationRequested();
-            return new Call(desk.Id, desk.Who, CallState.Completed, desk.Taken, desk.Written);
+            return new Call(desk.Id, desk.Who, CallState.Completed, desk.Taken, desk.Written, RunId: runId);
         }
         catch (Exception error)
         {
             var state = desk.Token.IsCancellationRequested ? CallState.Canceled : CallState.Failed;
-            return new Call(desk.Id, desk.Who, state, desk.Taken, desk.Written, error);
+            return new Call(desk.Id, desk.Who, state, desk.Taken, desk.Written, error, runId);
+        }
+    }
+
+    private static async Task<Call> RecordAsync(IFlowJournal journal, Call call)
+    {
+        try
+        {
+            await journal.RecordAsync(call);
+            return call;
+        }
+        catch (Exception failure)
+        {
+            // The facts are already written. Throwing here would hide them from the caller.
+            return call with
+            {
+                State = call.State == CallState.Canceled ? CallState.Canceled : CallState.Failed,
+                Error = call.Error is { } error ? new AggregateException(error, failure) : failure
+            };
         }
     }
 }

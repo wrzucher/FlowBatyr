@@ -87,7 +87,8 @@ public sealed class FileBindingRequirements
             """{"approved":false,"comment":"Include tax."}""",
             """{"Reply":"With tax"}""",
             """{"approved":true,"comment":null}""");
-        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().WithJournal(out var journal).AddFlowBatyrAi()
+            .AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act
@@ -95,15 +96,16 @@ public sealed class FileBindingRequirements
         var result = await services.Runner().RunAsync(turn, file.Plan, TestToken);
 
         // Assert
+        var calls = journal.For(result);
         Assert.True(result.Settled);
         Assert.Equal("With tax", Assert.IsType<Fact<string>>(result.Answer).Value);
-        Assert.Equal(4, result.Calls.Count);
+        Assert.Equal(4, calls.Count);
         Assert.Contains("Draft First", model.Calls[1].Messages.Last().Text);
         Assert.Contains("Include tax.", model.Calls[2].Messages.Last().Text);
-        var rejection = Assert.IsType<Fact<Review>>(Assert.Single(result.Calls[1].Written));
-        Assert.Contains(Assert.Single(result.Calls[0].Written).Ref, rejection.BasedOn);
-        Assert.Contains(rejection.Ref, Assert.Single(result.Calls[2].Written).BasedOn);
-        Assert.Contains(result.Answer!.Ref, Assert.Single(result.Calls[3].Written).BasedOn);
+        var rejection = Assert.IsType<Fact<Review>>(Assert.Single(calls[1].Written));
+        Assert.Contains(Assert.Single(calls[0].Written).Ref, rejection.BasedOn);
+        Assert.Contains(rejection.Ref, Assert.Single(calls[2].Written).BasedOn);
+        Assert.Contains(result.Answer!.Ref, Assert.Single(calls[3].Written).BasedOn);
     }
 
     /// <summary>F15. A model reviewer writes a typed `Review` based on the current reply. The lead sees the rejection comment on its next attempt. A rejection without a comment still requests a revision.</summary>
@@ -147,7 +149,8 @@ public sealed class FileBindingRequirements
               Reply: { By: sales }
             """));
         var model = new Model("""{"Reply":"Available"}""");
-        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().WithJournal(out var journal).AddFlowBatyrAi()
+            .AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
         await file.OpenAsync(turn);
         var first = Source("Message", "Hello.");
@@ -163,7 +166,7 @@ public sealed class FileBindingRequirements
 
         // Assert
         Assert.True(result.Settled);
-        var reply = Assert.Single(Assert.Single(result.Calls).Written);
+        var reply = Assert.Single(Assert.Single(journal.For(result)).Written);
         Assert.Equal([first.Ref, second.Ref, price.Ref], reply.BasedOn.Where(r => r.Name != PreparedFlow.TextFact.Name));
         Assert.Contains("Price 100", Assert.Single(model.Calls).Messages.Last().Text);
     }
@@ -238,7 +241,8 @@ public sealed class FileBindingRequirements
             """;
         var file = Flow.Build(FlowFile.Read(plan), [new FactKey<Advice>("Advice")]);
         var model = new Model("""{"Advice":null,"Routes":null}""");
-        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().WithJournal(out var journal).AddFlowBatyrAi()
+            .AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act
@@ -247,7 +251,7 @@ public sealed class FileBindingRequirements
 
         // Assert
         Assert.True(result.Settled);
-        Assert.Empty(Assert.Single(result.Calls).Written);
+        Assert.Empty(Assert.Single(journal.For(result)).Written);
         var properties = ResponseProperties(model);
         var advice = properties.GetProperty("Advice").GetProperty("anyOf");
         var routes = properties.GetProperty("Routes").GetProperty("anyOf");
@@ -278,7 +282,8 @@ public sealed class FileBindingRequirements
             """));
         const string empty = """{"Reply":"Ready","Routes":[]}""";
         var model = new Model(empty, empty);
-        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().WithJournal(out var journal).AddFlowBatyrAi()
+            .AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act
@@ -288,7 +293,7 @@ public sealed class FileBindingRequirements
         // Assert
         Assert.Equal(1, ResponseProperties(model).GetProperty("Routes").GetProperty("minItems").GetInt32());
         Assert.Equal(FlowState.Failed, result.State);
-        Assert.Empty(Assert.Single(result.Calls).Written);
+        Assert.Empty(Assert.Single(journal.For(result)).Written);
         Assert.Null(await turn.GetAsync(Sales.Reply));
     }
 
@@ -336,7 +341,8 @@ public sealed class FileBindingRequirements
         var file = Flow.Build(FlowFile.Read(plan), [new FactKey<FixedQuote>("Quote")]);
         const string price = """{"Reply":"Available","Quote":{"Price":"100"}}""";
         var model = new Model(price, price);
-        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().WithJournal(out var journal).AddFlowBatyrAi()
+            .AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act
@@ -346,7 +352,7 @@ public sealed class FileBindingRequirements
         // Assert
         Assert.Equal(FlowState.Failed, result.State);
         Assert.Contains("Quote.Price", model.Calls.Last().Messages.Last().Text);
-        Assert.Empty(Assert.Single(result.Calls).Written);
+        Assert.Empty(Assert.Single(journal.For(result)).Written);
         Assert.Null(await turn.GetAsync(Sales.Reply));
     }
 

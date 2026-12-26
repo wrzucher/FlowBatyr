@@ -1006,7 +1006,7 @@
               "node": {
                 "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.PlanRequirements.The_lead_waits_for_both_desks",
                 "name": "The_lead_waits_for_both_desks",
-                "summary": "P2. `CasePlan.Together` runs specialists concurrently, waits for every result and journals the group in plan order.",
+                "summary": "P2. `CasePlan.Together` runs specialists concurrently and waits for every result. Each call is journaled when it finishes, without waiting for its peers.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/PlanRequirements.cs"
               }
@@ -1318,7 +1318,7 @@
       "operations": [
         {
           "node": {
-            "id": "A:FlowBatyr|M:FlowBatyr.Flow.#ctor(System.IServiceProvider,System.IProgress{FlowBatyr.Call})",
+            "id": "A:FlowBatyr|M:FlowBatyr.Flow.#ctor(System.IServiceProvider,FlowBatyr.IFlowJournal)",
             "name": "Flow",
             "summary": "Calls specialists at individual desks and executes explicit plans.",
             "remarks": "",
@@ -1335,17 +1335,10 @@
               "description": ""
             },
             {
-              "name": "progress",
+              "name": "journal",
               "type": {
-                "name": "IProgress",
-                "arguments": [
-                  {
-                    "name": "Call",
-                    "modelId": "A:FlowBatyr|T:FlowBatyr.Call",
-                    "arguments": [],
-                    "suffix": ""
-                  }
-                ],
+                "name": "IFlowJournal",
+                "arguments": [],
                 "suffix": "?"
               },
               "description": ""
@@ -2091,9 +2084,9 @@
             },
             {
               "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.CallRequirements.The_optional_observer_receives_every_outcome",
-                "name": "The_optional_observer_receives_every_outcome",
-                "summary": "C9. An optional call observer receives successful, failed and canceled calls with the same desk identities as the caller.",
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.CallRequirements.The_optional_journal_receives_every_outcome",
+                "name": "The_optional_journal_receives_every_outcome",
+                "summary": "C9. An optional `IFlowJournal` receives the start of each opened desk and its successful, failed or canceled call with the same desk ID as the caller. A call that opened no desk is not journaled.",
                 "remarks": ""
               }
             },
@@ -2378,9 +2371,9 @@
             },
             {
               "node": {
-                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.CallRequirements.The_optional_observer_receives_every_outcome",
-                "name": "The_optional_observer_receives_every_outcome",
-                "summary": "C9. An optional call observer receives successful, failed and canceled calls with the same desk identities as the caller.",
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.CallRequirements.The_optional_journal_receives_every_outcome",
+                "name": "The_optional_journal_receives_every_outcome",
+                "summary": "C9. An optional `IFlowJournal` receives the start of each opened desk and its successful, failed or canceled call with the same desk ID as the caller. A call that opened no desk is not journaled.",
                 "remarks": ""
               }
             },
@@ -2542,6 +2535,33 @@
                 "summary": "F27. Before starting a plan, `Flow.RunAsync` checks that model roles have an adapter registered with `AddFlowBatyrAi`.",
                 "remarks": "",
                 "sourceFile": "../../tests/FlowBatyr.Tests/DefinitionRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FlowJournalRequirements.Repeated_runs_and_a_direct_call_have_distinguishable_journal_entries",
+                "name": "Repeated_runs_and_a_direct_call_have_distinguishable_journal_entries",
+                "summary": "C12. Journal records of a plan carry the run ID of its `FlowResult`. A direct call has no run ID.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FlowJournalRequirements.The_first_failed_role_in_plan_order_is_available_without_a_journal",
+                "name": "The_first_failed_role_in_plan_order_is_available_without_a_journal",
+                "summary": "P10. `FlowResult.StoppedAt` is the failed or canceled call, the lead without a usable answer or the reviewer without an approval. In a group it is the first call in plan order that matches the final state. It is null for a settled run and for cancellation between calls.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FlowJournalRequirements.A_canceled_group_identifies_the_canceled_desk_even_when_a_peer_failed",
+                "name": "A_canceled_group_identifies_the_canceled_desk_even_when_a_peer_failed",
+                "summary": "P10. `FlowResult.StoppedAt` is the failed or canceled call, the lead without a usable answer or the reviewer without an approval. In a group it is the first call in plan order that matches the final state. It is null for a settled run and for cancellation between calls.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs"
               }
             },
             {
@@ -2739,6 +2759,98 @@
           },
           "returns": "",
           "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "IFlowJournal",
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.IFlowJournal",
+        "name": "IFlowJournal",
+        "summary": "Receives every specialist call that opens a desk, both direct and planned.",
+        "remarks": "Calls of a parallel group arrive concurrently.",
+        "sourceFile": "../../src/FlowBatyr/IFlowJournal.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.IFlowJournal.StartedAsync(FlowBatyr.CallStart)",
+            "name": "StartedAsync",
+            "summary": "Records the call before the specialist is invoked. A failure prevents the invocation and skips RecordAsync.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/IFlowJournal.cs"
+          },
+          "parameters": [
+            {
+              "name": "start",
+              "type": {
+                "name": "CallStart",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.CallStart",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FlowJournalRequirements.A_start_failure_prevents_work",
+                "name": "A_start_failure_prevents_work",
+                "summary": "C13. If `IFlowJournal.StartedAsync` fails, the specialist is not invoked and the call fails with that error.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|M:FlowBatyr.IFlowJournal.RecordAsync(FlowBatyr.Call)",
+            "name": "RecordAsync",
+            "summary": "Records the outcome when the call ends, including failure and cancellation.",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/IFlowJournal.cs"
+          },
+          "parameters": [
+            {
+              "name": "call",
+              "type": {
+                "name": "Call",
+                "modelId": "A:FlowBatyr|T:FlowBatyr.Call",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FlowBatyr.Tests|M:FlowBatyr.Tests.FlowJournalRequirements.An_unrecorded_draft_is_preserved_but_never_released(FlowBatyr.CallState)",
+                "name": "An_unrecorded_draft_is_preserved_but_never_released",
+                "summary": "C14. If `IFlowJournal.RecordAsync` fails, the call keeps its written versions and both errors, and its plan releases no answer. A canceled call stays canceled.",
+                "remarks": "",
+                "sourceFile": "../../tests/FlowBatyr.Tests/FlowJournalRequirements.cs"
+              }
+            }
+          ],
           "raises": []
         }
       ],
@@ -3449,7 +3561,7 @@
         "id": "A:FlowBatyr|T:FlowBatyr.Call",
         "name": "Call",
         "summary": "An invocation with its exact observations, committed versions and optional exception.",
-        "remarks": "",
+        "remarks": "The desk ID is empty if no desk was opened. The run ID is null for a direct call.",
         "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
       },
       "isEnum": false,
@@ -3557,6 +3669,27 @@
             "suffix": "?"
           },
           "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.Call.RunId",
+            "name": "RunId",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "",
+            "arguments": [
+              {
+                "name": "Guid",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": "?"
+          },
+          "computed": false
         }
       ],
       "methods": [
@@ -3599,6 +3732,72 @@
           "raises": []
         }
       ],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FlowBatyr|T:FlowBatyr.CallStart",
+        "name": "CallStart",
+        "summary": "An opened desk. The desk ID links it to the finished call. The run ID is null for a direct call.",
+        "remarks": "",
+        "sourceFile": "../../src/FlowBatyr/IFlowJournal.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.CallStart.RunId",
+            "name": "RunId",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/IFlowJournal.cs"
+          },
+          "type": {
+            "name": "",
+            "arguments": [
+              {
+                "name": "Guid",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.CallStart.Desk",
+            "name": "Desk",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/IFlowJournal.cs"
+          },
+          "type": {
+            "name": "Guid",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.CallStart.Who",
+            "name": "Who",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/IFlowJournal.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
       "values": [],
       "isRecord": true
     },
@@ -4225,12 +4424,27 @@
       "node": {
         "id": "A:FlowBatyr|T:FlowBatyr.FlowResult",
         "name": "FlowResult",
-        "summary": "The calls in plan order and the admitted answer, if any.",
-        "remarks": "",
+        "summary": "The outcome of one run, the admitted answer and the call that ended the run early, if any.",
+        "remarks": "The run ID links this outcome to the calls in the journal.",
         "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
       },
       "isEnum": false,
       "properties": [
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowResult.RunId",
+            "name": "RunId",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "Guid",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
         {
           "node": {
             "id": "A:FlowBatyr|P:FlowBatyr.FlowResult.State",
@@ -4249,28 +4463,6 @@
         },
         {
           "node": {
-            "id": "A:FlowBatyr|P:FlowBatyr.FlowResult.Calls",
-            "name": "Calls",
-            "summary": "",
-            "remarks": "",
-            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
-          },
-          "type": {
-            "name": "IReadOnlyList",
-            "arguments": [
-              {
-                "name": "Call",
-                "modelId": "A:FlowBatyr|T:FlowBatyr.Call",
-                "arguments": [],
-                "suffix": ""
-              }
-            ],
-            "suffix": ""
-          },
-          "computed": false
-        },
-        {
-          "node": {
             "id": "A:FlowBatyr|P:FlowBatyr.FlowResult.Answer",
             "name": "Answer",
             "summary": "",
@@ -4279,6 +4471,22 @@
           },
           "type": {
             "name": "Fact",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FlowBatyr|P:FlowBatyr.FlowResult.StoppedAt",
+            "name": "StoppedAt",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FlowBatyr/FlowResult.cs"
+          },
+          "type": {
+            "name": "Call",
+            "modelId": "A:FlowBatyr|T:FlowBatyr.Call",
             "arguments": [],
             "suffix": "?"
           },

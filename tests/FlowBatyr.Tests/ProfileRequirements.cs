@@ -160,7 +160,7 @@ public sealed class ProfileRequirements
         // Arrange
         var prepared = SalesFlow();
         var model = new Model(OfferJson, ReplyJson);
-        using var services = Services().AddFlowBatyrAi()
+        using var services = Services().WithJournal(out var journal).AddFlowBatyrAi()
             .AddScoped<IAiProfileProvider>(provider => PrivateSelector(provider.Open(), model))
             .AddAiSpecialist<Offer>(Writer, profile: "sales").BuildServiceProvider();
         using var run = services.CreateScope();
@@ -172,14 +172,16 @@ public sealed class ProfileRequirements
         var result = await run.ServiceProvider.Runner().RunAsync(turn, prepared.Plan, TestToken);
 
         // Assert
+        var calls = journal.For(result);
         Assert.True(result.Settled);
         var selector = Assert.IsType<Selector>(run.ServiceProvider.GetRequiredService<IAiProfileProvider>());
         Assert.Equal([Writer, "clerk"], selector.Requests.Select(request => request.Who));
         Assert.All(selector.Requests, request => Assert.Equal("sales", request.Profile));
         Assert.Equal(2, model.Calls.Count);
         Assert.DoesNotContain(model.Calls.SelectMany(c => c.Messages), message => message.Text.Contains("Private-retail"));
-        Assert.DoesNotContain(tier.Ref, result.Calls.SelectMany(c => c.Taken));
-        Assert.All(result.Calls, call => Assert.DoesNotContain(tier.Ref, Assert.Single(call.Written).BasedOn));
+        Assert.Equal([Writer, "clerk"], calls.Select(c => c.Who));
+        Assert.DoesNotContain(tier.Ref, calls.SelectMany(c => c.Taken));
+        Assert.All(calls, call => Assert.DoesNotContain(tier.Ref, Assert.Single(call.Written).BasedOn));
     }
 
     private static Selector PrivateSelector(Scope turn, Model model) =>
@@ -306,7 +308,7 @@ public sealed class ProfileRequirements
         var prepared = SalesFlow();
         var general = new Model(OfferJson);
         var sales = new Model(ReplyJson);
-        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(general)
+        using var services = Services().WithJournal(out var journal).AddFlowBatyrAi().AddSingleton<IChatClient>(general)
             .AddKeyedSingleton<IChatClient>("sales", sales)
             .AddAiSpecialist<Offer>(Writer).BuildServiceProvider();
         var turn = services.Open();
@@ -319,7 +321,7 @@ public sealed class ProfileRequirements
         Assert.True(result.Settled);
         Assert.Single(general.Calls);
         Assert.Single(sales.Calls);
-        Assert.Equal("Van", Assert.IsType<Fact<Offer>>(Assert.Single(result.Calls[0].Written)).Value?.Model);
+        Assert.Equal("Van", Assert.IsType<Fact<Offer>>(Assert.Single(journal.For(result)[0].Written)).Value?.Model);
         Assert.Equal("Available", Assert.IsType<Fact<string>>(result.Answer).Value);
     }
 

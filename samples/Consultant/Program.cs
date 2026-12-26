@@ -14,7 +14,7 @@ builder.Services.AddFocusBatyr().AddFlowBatyr().AddFlowBatyrAi()
 
 if (args.Contains("--smoke", StringComparer.Ordinal))
 {
-    builder.Services.AddSingleton<IAiJournal, ConsoleJournal>();
+    builder.Services.AddSingleton<IFlowJournal, ConsoleJournal>().AddSingleton<IAiJournal, ConsoleJournal>();
 }
 
 var app = builder.Build();
@@ -65,8 +65,20 @@ static string RegisterProfiles(IServiceCollection services, IConfiguration confi
     return model;
 }
 
-internal sealed class ConsoleJournal : IAiJournal
+internal sealed class ConsoleJournal : IFlowJournal, IAiJournal
 {
+    public Task StartedAsync(CallStart start)
+    {
+        Console.WriteLine($"{start.Who} · desk {start.Desk} · run {start.RunId}");
+        return Task.CompletedTask;
+    }
+
+    public Task RecordAsync(Call call)
+    {
+        Console.WriteLine($"{call.Who} · desk {call.Desk} · {call.State} · {call.Written.Count} written");
+        return Task.CompletedTask;
+    }
+
     public Task StartedAsync(AiCall call)
     {
         Console.WriteLine($"{call.Who} · desk {call.Desk} · attempt {call.Attempt} · {call.Cards.Count} cards");

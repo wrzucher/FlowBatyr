@@ -46,7 +46,7 @@ Runs specialists at separate desks on the same live turn.
 
 **Requirements**
 
-- P2. `CasePlan.Together` runs specialists concurrently, waits for every result and journals the group in plan order. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
+- P2. `CasePlan.Together` runs specialists concurrently and waits for every result. Each call is journaled when it finishes, without waiting for its peers. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 - P9. A parallel group cannot include the same role twice and a lead cannot review its own draft. Sequential calls may repeat a role. — [Source](../../tests/FlowBatyr.Tests/PlanRequirements.cs)
 
 <a id="type-flowbatyr-caseplan-lead-e25fc964"></a>

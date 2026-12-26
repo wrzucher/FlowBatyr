@@ -34,6 +34,13 @@ internal static class Dealership
         .AddFocusBatyr(typeof(Dealership).Assembly)
         .AddFlowBatyr();
 
+    internal static IServiceCollection WithJournal(
+        this IServiceCollection services, out TestJournal journal, Action<Call>? recorded = null)
+    {
+        journal = new TestJournal(recorded);
+        return services.AddSingleton<IFlowJournal>(journal);
+    }
+
     internal static IServiceCollection With(this IServiceCollection services, string who, Func<Desk, Task> decide) =>
         services.AddKeyedSingleton<ISpecialist>(who, new Specialist(decide));
 

@@ -41,7 +41,7 @@ public sealed class CallRequirements
     public async Task Repeated_consultations_without_writes_are_distinct_calls()
     {
         // Arrange
-        using var services = Services().With(Writer, _ => Task.CompletedTask).BuildServiceProvider();
+        using var services = Services().WithJournal(out var journal).With(Writer, _ => Task.CompletedTask).BuildServiceProvider();
         var plan = new CasePlan().Call(Writer).Call(Writer);
 
         // Act
@@ -50,10 +50,11 @@ public sealed class CallRequirements
         // Assert
         Assert.True(result.Settled);
         Assert.Null(result.Answer);
-        Assert.Equal(2, result.Calls.Count);
-        Assert.NotEqual(result.Calls[0].Desk, result.Calls[1].Desk);
-        Assert.Empty(result.Calls[0].Written);
-        Assert.Empty(result.Calls[1].Written);
+        var calls = journal.For(result);
+        Assert.Equal(2, calls.Count);
+        Assert.NotEqual(calls[0].Desk, calls[1].Desk);
+        Assert.Empty(calls[0].Written);
+        Assert.Empty(calls[1].Written);
     }
 
     /// <summary>C3. Failure after a write preserves its version and original exception in the call and stops later groups.</summary>
@@ -75,7 +76,7 @@ public sealed class CallRequirements
 
         // Assert
         Assert.Equal(FlowState.Failed, result.State);
-        var call = Assert.Single(result.Calls);
+        var call = Assert.IsType<Call>(result.StoppedAt);
         Assert.Same(error, call.Error);
         Assert.Same(await turn.GetAsync(Reply), Assert.Single(call.Written));
         Assert.Null(result.Answer);
@@ -116,7 +117,7 @@ public sealed class CallRequirements
 
         // Assert
         Assert.Equal(FlowState.Canceled, result.State);
-        var call = Assert.Single(result.Calls);
+        var call = Assert.IsType<Call>(result.StoppedAt);
         Assert.Equal(CallState.Canceled, call.State);
         Assert.Single(call.Written);
         Assert.Null(result.Answer);
@@ -151,7 +152,7 @@ public sealed class CallRequirements
 
             // Assert
             Assert.Equal(FlowState.Canceled, result.State);
-            Assert.Equal(CallState.Canceled, Assert.Single(result.Calls).State);
+            Assert.Equal(CallState.Canceled, Assert.IsType<Call>(result.StoppedAt).State);
         }
     }
 
@@ -178,7 +179,7 @@ public sealed class CallRequirements
     public async Task A_stopped_plan_opens_no_desks()
     {
         // Arrange
-        using var services = Services().BuildServiceProvider();
+        using var services = Services().WithJournal(out var journal).BuildServiceProvider();
         var turn = services.Open();
         turn.Cancel();
 
@@ -187,18 +188,19 @@ public sealed class CallRequirements
 
         // Assert
         Assert.Equal(FlowState.Canceled, result.State);
-        Assert.Empty(result.Calls);
+        Assert.Empty(journal.Starts);
+        Assert.Empty(journal.Calls);
+        Assert.Null(result.StoppedAt);
         Assert.Null(result.Answer);
     }
 
-    /// <summary>C9. An optional call observer receives successful, failed and canceled calls with the same desk identities as the caller.</summary>
+    /// <summary>C9. An optional `IFlowJournal` receives the start of each opened desk and its successful, failed or canceled call with the same desk ID as the caller. A call that opened no desk is not journaled.</summary>
     [FactAttribute]
     [Requirement<Flow>(nameof(Flow.CallAsync))]
-    public async Task The_optional_observer_receives_every_outcome()
+    public async Task The_optional_journal_receives_every_outcome()
     {
         // Arrange
-        var observer = new Observer();
-        using var services = Services().AddSingleton<IProgress<Call>>(observer)
+        using var services = Services().WithJournal(out var journal)
             .With(Writer, _ => Task.CompletedTask)
             .With(Reviewer, desk =>
             {
@@ -214,7 +216,10 @@ public sealed class CallRequirements
         var stopped = await flow.CallAsync(turn, Reviewer, TestToken);
 
         // Assert
-        Assert.Equal([success, failure, stopped], observer.Calls);
+        Assert.Equal([success, failure, stopped], journal.Calls);
+        Assert.Equal(journal.Starts.Select(s => s.Desk), journal.Calls.Select(c => c.Desk));
+        Assert.All(journal.Starts, start => Assert.Null(start.RunId));
+        Assert.All(journal.Calls, call => Assert.Null(call.RunId));
         Assert.Equal(CallState.Completed, success.State);
         Assert.Equal(CallState.Failed, failure.State);
         Assert.Equal(CallState.Canceled, stopped.State);
@@ -226,7 +231,7 @@ public sealed class CallRequirements
     public async Task A_preempted_consultation_leaves_the_turn_open_for_imports()
     {
         // Arrange
-        using var services = Services().BuildServiceProvider();
+        using var services = Services().WithJournal(out var journal).BuildServiceProvider();
         var turn = services.Open();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
         stop.Cancel();
@@ -244,15 +249,10 @@ public sealed class CallRequirements
         // Assert
         Assert.Equal(CallState.Canceled, call.State);
         Assert.Equal(Guid.Empty, call.Desk);
+        Assert.Empty(journal.Starts);
+        Assert.Empty(journal.Calls);
         Assert.Empty(call.Taken);
         Assert.Empty(call.Written);
         Assert.Same(input, await turn.GetAsync<Request>());
-    }
-
-    private sealed class Observer : IProgress<Call>
-    {
-        internal List<Call> Calls { get; } = [];
-
-        public void Report(Call value) => Calls.Add(value);
     }
 }

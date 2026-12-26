@@ -61,7 +61,7 @@ public sealed class GuardRequirements
     {
         // Arrange
         var plan = new CasePlan().Call(Writer);
-        using var services = Services().With(Writer, _ =>
+        using var services = Services().WithJournal(out var journal).With(Writer, _ =>
         {
             plan.Call(Reviewer);
             return Task.CompletedTask;
@@ -72,7 +72,7 @@ public sealed class GuardRequirements
 
         // Assert
         Assert.True(result.Settled);
-        Assert.Equal(Writer, Assert.Single(result.Calls).Who);
+        Assert.Equal(Writer, Assert.Single(journal.For(result)).Who);
     }
 
     /// <summary>C10. After a call finishes, a retained desk cannot write more facts.</summary>
@@ -107,7 +107,7 @@ public sealed class GuardRequirements
         // Arrange
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
         using var services = Services()
-            .AddSingleton<IProgress<Call>>(new StopAfterDraft(stop))
+            .WithJournal(out var journal, _ => stop.Cancel())
             .With(Writer, desk => desk.PutAsync(new Answer("Draft")))
             .With(Reviewer, _ => Task.CompletedTask)
             .BuildServiceProvider();
@@ -118,7 +118,8 @@ public sealed class GuardRequirements
 
         // Assert
         Assert.Equal(FlowState.Canceled, result.State);
-        Assert.Equal(Writer, Assert.Single(result.Calls).Who);
+        Assert.Null(result.StoppedAt);
+        Assert.Equal(Writer, Assert.Single(journal.For(result)).Who);
         Assert.Null(result.Answer);
     }
 
@@ -143,10 +144,5 @@ public sealed class GuardRequirements
         // Assert
         Assert.Null(call.ReviewOf(earlier));
         Assert.True(call.ReviewOf(edited)?.Approved);
-    }
-
-    private sealed class StopAfterDraft(CancellationTokenSource stop) : IProgress<Call>
-    {
-        public void Report(Call value) => stop.Cancel();
     }
 }

@@ -31,7 +31,7 @@ public sealed class FileRequirements
             """));
         var inventory = Signal();
         var finance = Signal();
-        using var services = Services().AddFlowBatyrAi()
+        using var services = Services().WithJournal(out var journal).AddFlowBatyrAi()
             .With("intake", _ => Task.CompletedTask)
             .With("inventory", _ => Meet(inventory, finance))
             .With("finance", _ => Meet(finance, inventory))
@@ -45,11 +45,12 @@ public sealed class FileRequirements
         var result = await services.Runner().RunAsync(turn, file.Plan, TestToken);
 
         // Assert
+        var calls = journal.For(result);
         Assert.Equal(FlowState.Rejected, result.State);
         Assert.Null(result.Answer);
-        Assert.Equal("intake", result.Calls[0].Who);
-        Assert.Equal(["finance", "inventory"], result.Calls.Skip(1).Take(2).Select(c => c.Who).Order());
-        Assert.Equal(["sales", "manager", "sales", "manager"], result.Calls.Skip(3).Select(c => c.Who));
+        Assert.Equal("intake", calls[0].Who);
+        Assert.Equal(["finance", "inventory"], calls.Skip(1).Take(2).Select(c => c.Who).Order());
+        Assert.Equal(["sales", "manager", "sales", "manager"], calls.Skip(3).Select(c => c.Who));
     }
 
     private static Task Meet(TaskCompletionSource ready, TaskCompletionSource other)
@@ -109,7 +110,8 @@ public sealed class FileRequirements
               Reply: { By: sales }
             """));
         var model = new Model("""{"Reply":"Ready today"}""");
-        using var services = Services().AddFlowBatyrAi().AddKeyedSingleton<IChatClient>("dealer", model)
+        using var services = Services().WithJournal(out var journal).AddFlowBatyrAi()
+            .AddKeyedSingleton<IChatClient>("dealer", model)
             .With("warehouse", d => d.PutAsync(new FactKey<string>("Availability"), "Two"))
             .With("manager", _ => Task.CompletedTask)
             .BuildServiceProvider();
@@ -120,10 +122,11 @@ public sealed class FileRequirements
         var result = await services.Runner().RunAsync(turn, file.Plan, TestToken);
 
         // Assert
+        var calls = journal.For(result);
         Assert.Contains("Stock Two", Assert.Single(model.Calls).Messages.Last().Text);
         Assert.Equal("Ready today", (await turn.GetAsync(Sales.Reply))!.Value);
-        Assert.Equal("manager", result.Calls.Last().Who);
-        Assert.Empty(result.Calls.Last().Written);
+        Assert.Equal("manager", calls.Last().Who);
+        Assert.Empty(calls.Last().Written);
         Assert.True(result.Settled);
     }
 
@@ -227,7 +230,8 @@ public sealed class FileRequirements
             """);
         var file = Flow.Build(definition, [new FactKey<Paint>("Paint")]);
         var model = new Model("""{"Status":"yes","Paint":{"Color":"red"}}""", """{"Status":"no","Paint":{"Color":"blue"}}""");
-        using var services = Services().AddFlowBatyrAi().AddSingleton<IChatClient>(model).BuildServiceProvider();
+        using var services = Services().WithJournal(out var journal).AddFlowBatyrAi()
+            .AddSingleton<IChatClient>(model).BuildServiceProvider();
         var turn = services.Open();
 
         // Act
@@ -235,7 +239,7 @@ public sealed class FileRequirements
         var result = await services.Runner().RunAsync(turn, file.Plan, TestToken);
 
         // Assert
-        Assert.Equal(2, Assert.Single(result.Calls).Written.Count);
+        Assert.Equal(2, Assert.Single(journal.For(result)).Written.Count);
         var call = model.Calls.First();
         Assert.Contains("In stock", call.Messages[0].Text);
         Assert.Contains("Ocean finish", call.Messages[0].Text);

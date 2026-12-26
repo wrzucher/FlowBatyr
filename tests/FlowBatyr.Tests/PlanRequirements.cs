@@ -13,7 +13,7 @@ public sealed class PlanRequirements
     public async Task Only_the_explicit_calls_run()
     {
         // Arrange
-        using var services = Services()
+        using var services = Services().WithJournal(out var journal)
             .With(Writer, async desk =>
             {
                 var request = await desk.GetAsync<Request>();
@@ -28,12 +28,13 @@ public sealed class PlanRequirements
 
         // Assert
         Assert.True(result.Settled);
-        Assert.Equal([Writer, Customer, Writer], result.Calls.Select(call => call.Who));
-        var request = Assert.Single(result.Calls[1].Written);
-        Assert.Equal(request.Ref, Assert.Single(result.Calls[2].Taken));
+        var calls = journal.For(result);
+        Assert.Equal([Writer, Customer, Writer], calls.Select(call => call.Who));
+        var request = Assert.Single(calls[1].Written);
+        Assert.Equal(request.Ref, Assert.Single(calls[2].Taken));
     }
 
-    /// <summary>P2. `CasePlan.Together` runs specialists concurrently, waits for every result and journals the group in plan order.</summary>
+    /// <summary>P2. `CasePlan.Together` runs specialists concurrently and waits for every result. Each call is journaled when it finishes, without waiting for its peers.</summary>
     [FactAttribute]
     [Requirement<CasePlan>(nameof(CasePlan.Together))]
     public async Task The_lead_waits_for_both_desks()
@@ -41,7 +42,13 @@ public sealed class PlanRequirements
         // Arrange
         var started = Signal();
         var done = Signal();
-        using var services = Services()
+        using var services = Services().WithJournal(out var journal, call =>
+        {
+            if (call.Who == "finance")
+            {
+                done.SetResult();
+            }
+        })
             .With("stock", async desk =>
             {
                 started.SetResult();
@@ -52,7 +59,6 @@ public sealed class PlanRequirements
             {
                 await Reached(started.Task);
                 await desk.PutAsync(new Remark("Lease"));
-                done.SetResult();
             })
             .With(Writer, async desk =>
             {
@@ -67,7 +73,7 @@ public sealed class PlanRequirements
 
         // Assert
         Assert.True(result.Settled);
-        Assert.Equal(["stock", "finance", Writer], result.Calls.Select(call => call.Who));
+        Assert.Equal(["finance", "stock", Writer], journal.For(result).Select(call => call.Who));
         Assert.Equal(2, result.Answer!.BasedOn.Count);
     }
 
@@ -77,7 +83,7 @@ public sealed class PlanRequirements
     public async Task A_failed_group_keeps_peer_outputs_and_stops()
     {
         // Arrange
-        using var services = Services()
+        using var services = Services().WithJournal(out var journal)
             .With("stock", desk => desk.PutAsync(new Request("Van")))
             .With("finance", _ => throw new InvalidOperationException())
             .With(Writer, _ => Task.CompletedTask)
@@ -89,9 +95,12 @@ public sealed class PlanRequirements
 
         // Assert
         Assert.Equal(FlowState.Failed, result.State);
-        Assert.Equal(2, result.Calls.Count);
-        Assert.Single(result.Calls[0].Written);
-        Assert.Equal(CallState.Failed, result.Calls[1].State);
+        var calls = journal.For(result);
+        Assert.Equal(2, calls.Count);
+        Assert.Single(calls.Single(c => c.Who == "stock").Written);
+        var failed = calls.Single(c => c.Who == "finance");
+        Assert.Equal(CallState.Failed, failed.State);
+        Assert.Same(failed, result.StoppedAt);
     }
 
     /// <summary>P4. Plans reject empty groups, blank roles, nonpositive attempt limits and work after a lead.</summary>

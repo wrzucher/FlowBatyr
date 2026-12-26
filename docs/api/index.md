@@ -26,9 +26,13 @@
 
 - [FlowDefinitionException](flowdefinitionexception.md) — The supplied definition cannot be built into a plan.
 
+- [IFlowJournal](iflowjournal.md) — Receives every specialist call that opens a desk, both direct and planned.
+
 - [PreparedFlow](preparedflow.md) — A validated plan with the imports and projections needed to open a turn.
 
 ## Models
+
+- [Call](shared.md#type-flowbatyr-call) — An invocation with its exact observations, committed versions and optional exception.
 
 - [CallState](shared.md#type-flowbatyr-callstate) — The outcome of a single specialist invocation.
 
@@ -48,4 +52,8 @@
 
 - [PlanCommand](shared.md#type-flowbatyr-plancommand) — One call, parallel group or final lead in a plan.
 
+- [Review](shared.md#type-flowbatyr-review) — A decision about the draft cited by this fact's direct inputs.
+
 - [SpecialistDefinition](shared.md#type-flowbatyr-specialistdefinition) — A role supplied by the application or described in the definition.
+
+- [FactRef](shared.md#type-focusbatyr-factref) — Identifies one version, or a named empty slot when the ID is empty.
